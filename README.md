@@ -19,7 +19,7 @@ Each network manager senses local SINR, keeps a **private replay buffer**, and u
 
 This repo is the code behind that manuscript: the **wireless simulator**, the **DeepMellow** learner, **federated** and **CTDE** training loops, and the scripts that produced the figures.
 
-It extends [CARLTON](https://doi.org/10.1109/TWC.2024.3489410) (*IEEE Trans. Wireless Commun.*, 2025). CARLTON trains with a **shared replay memory** (centralized training, decentralized execution). CARLTON FL removes that: raw sensing data never leave the network that produced them.
+CTDE trains with a **shared replay memory**. CARLTON FL removes that: raw sensing data never leave the network that produced them.
 
 | | CARLTON (CTDE) | **CARLTON FL** (this repo) |
 |--|----------------|----------------------------|
@@ -36,7 +36,7 @@ LaTeX source: [`docs/paper_frl_carlton.tex`](docs/paper_frl_carlton.tex) · bibl
 
 1. **Run the simulator** — overlapping networks, Egli path loss, inter-carrier interference, SINR → quality vector.
 2. **Train federated agents** — FedAvg (`fedprox_mu=0`) or FedProx (`fedprox_mu=0.01`).
-3. **Train the CTDE baseline** — original CARLTON loop with a global replay buffer.
+3. **Train the CTDE baseline** — centralized training with a global replay buffer.
 4. **Reproduce the paper figures** — throughput, *E*-sweep, in/out-of-sample bars, CQ vs *N*.
 
 ```mermaid
@@ -249,24 +249,13 @@ Output: `dist/CARLTON_FL_code_and_simulation.zip`.
 
 ## Citation
 
-```bibtex
-@article{cohen2024carlton,
-  author  = {Y. Cohen and T. Gafni and R. Greenberg and K. Cohen},
-  title   = {{SINR}-aware deep reinforcement learning for distributed dynamic
-             channel allocation in cognitive interference networks},
-  journal = {IEEE Trans. Wireless Commun.},
-  volume  = {24},
-  number  = {1},
-  pages   = {228--243},
-  month   = jan,
-  year    = {2025}
-}
-```
+Please cite the CARLTON FL manuscript when using this code:
 
-Please also cite the CARLTON FL manuscript when using the federated code in this repository.
+> T. Baziza Paz, Y. Cohen, and K. Cohen,  
+> “CARLTON FL: Federated Deep Reinforcement Learning for Distributed Channel Allocation in Cognitive Interference Networks.”
 
 ---
 
 ## License
 
-Research code accompanying the CARLTON / CARLTON FL papers. Academic use: please cite the papers above.
+Research code accompanying the CARLTON FL manuscript. Academic use: please cite the paper above.

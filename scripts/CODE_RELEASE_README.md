@@ -210,13 +210,12 @@ round t
 
 ## Citation
 
-If you use this code, please cite the CARLTON FL manuscript and the original CARLTON paper:
+If you use this code, please cite the CARLTON FL manuscript:
 
 ```
-Y. Cohen, T. Gafni, R. Greenberg, and K. Cohen,
-“SINR-aware deep reinforcement learning for distributed dynamic channel
-allocation in cognitive interference networks,”
-IEEE Trans. Wireless Commun., vol. 24, no. 1, pp. 228–243, Jan. 2025.
+T. Baziza Paz, Y. Cohen, and K. Cohen,
+“CARLTON FL: Federated Deep Reinforcement Learning for Distributed
+Channel Allocation in Cognitive Interference Networks.”
 ```
 
 ---
