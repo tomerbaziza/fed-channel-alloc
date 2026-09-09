@@ -21,14 +21,26 @@ def masking(obs):
 
 
 class QResNet(nn.Module):
-    """Simple residual MLP that mirrors the legacy dense stack."""
+    """Residual MLP matching CARLTON Table II (3x128, LeakyReLU 0.2, identity out)."""
 
-    def __init__(self, input_dim, output_dim, hidden_dim=128, num_layers=3):
+    def __init__(self, input_dim, output_dim, hidden_dim=128, num_layers=3, weight_init="glorot"):
         super().__init__()
         self.in_layer = nn.Linear(input_dim, hidden_dim)
         self.hidden = nn.ModuleList([nn.Linear(hidden_dim, hidden_dim) for _ in range(max(0, num_layers - 1))])
         self.out_layer = nn.Linear(hidden_dim, output_dim)
         self.act = nn.LeakyReLU(negative_slope=0.2)
+        self._init_weights(weight_init)
+
+    def _init_weights(self, weight_init):
+        # Paper Table II: Glorot-Uniform weights, zero biases (Keras Dense default).
+        for module in self.modules():
+            if isinstance(module, nn.Linear):
+                if weight_init == "glorot":
+                    nn.init.xavier_uniform_(module.weight)
+                elif weight_init == "kaiming":
+                    nn.init.kaiming_uniform_(module.weight, a=0.2, nonlinearity="leaky_relu")
+                if module.bias is not None:
+                    nn.init.zeros_(module.bias)
 
     def forward(self, x):
         x = self.act(self.in_layer(x))
@@ -60,7 +72,7 @@ class DeepMellow(object):
 
         self.net = net.to(self.device)
         self.loss_func = los_func if los_func is not None else nn.HuberLoss(delta=1.0)
-        self.optimizer = optimizer(self.net.parameters(), lr=lr)
+        self.optimizer = optimizer(self.net.parameters(), lr=lr, betas=(0.9, 0.999), eps=1e-7)
 
     def _flatten_state(self, x):
         # Expected shape: (B, channels_with_bits, 1, history)
@@ -119,7 +131,7 @@ class DeepMellow(object):
         out = log_i / self.w + c
         return out.squeeze(axis)
 
-    def learn(self, experience_replay_buffer, batch_size=64):
+    def learn(self, experience_replay_buffer, batch_size=64, global_ref=None, fedprox_mu=0.0):
         states, actions, rewards, next_states, dones, _ = experience_replay_buffer.get_minibatch()
         states_t = torch.as_tensor(states, dtype=torch.float32, device=self.device)
         next_states_t = torch.as_tensor(next_states, dtype=torch.float32, device=self.device)
@@ -139,6 +151,13 @@ class DeepMellow(object):
         if self.l2_regularization > 0.0:
             l2 = sum(torch.sum(p * p) for p in self.net.parameters()) / max(1, len(list(self.net.parameters())))
             loss = loss + self.l2_regularization * l2
+        if global_ref is not None and fedprox_mu > 0.0:
+            prox = torch.zeros((), dtype=torch.float32, device=self.device)
+            for name, param in self.net.named_parameters():
+                if name in global_ref:
+                    ref = global_ref[name].detach().to(self.device, dtype=param.dtype)
+                    prox = prox + torch.sum((param - ref) ** 2)
+            loss = loss + 0.5 * float(fedprox_mu) * prox
 
         self.optimizer.zero_grad()
         loss.backward()
@@ -168,12 +187,14 @@ def build_deepmellow(
     number_of_nodes=128,
     l2_regularization=0.0,
     device=None,
+    weight_init="glorot",
 ):
     net = QResNet(
         input_dim=int(num_channels_with_bits),
         output_dim=int(number_of_actions),
         hidden_dim=int(number_of_nodes),
         num_layers=int(number_of_layers),
+        weight_init=weight_init,
     )
     return DeepMellow(
         net=net,
