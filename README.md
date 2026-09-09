@@ -1,246 +1,166 @@
-# Federated CARLTON Channel Allocation
+# CARLTON FL
 
-PyTorch implementation of **CARLTON** (*Channel Allocation RL To Overlapped Networks*) from:
+**Federated deep reinforcement learning for distributed dynamic channel allocation** in cognitive interference networks.
 
-> **SINR-Aware Deep Reinforcement Learning for Distributed Dynamic Channel Allocation in Cognitive Interference Networks**  
-> Yaniv Cohen, Tomer Gafni, Ronen Greenberg, Kobi Cohen — [arXiv:2402.17773](https://arxiv.org/abs/2402.17773)
+Each network manager senses local SINR, keeps a **private replay buffer**, and uploads **model weights only**. A server aggregates with **FedAvg** or **FedProx**. Execution stays fully decentralized.
 
-This repository simulates overlapping cognitive networks, senses channel quality from SINR, and trains network managers with **DeepMellow Q-learning** in a **Federated Reinforcement Learning (FRL)** loop: each agent keeps a **local replay buffer**, trains locally, uploads weights, and the server applies **FedAvg**.
+<p align="center">
+  <img src="docs/figs/campaign/fig15_composite_bars.png" width="72%" alt="In-sample vs out-of-sample composite channel quality">
+</p>
 
----
-
-## High-level idea
-
-| Concept | In the paper | In this code |
-|--------|----------------|--------------|
-| Agent | Network manager | `Agent` + `DeepMellow` |
-| Observation | Quality vector **QV** + channel bits **CBR** | `create_sensed_vector` → `modify_obs_add_channnel_2b` |
-| Action | Pick one frequency channel | `python_env.step(action)` |
-| Reward | Personal + social welfare | `calculate_rewards_personal` + `calculate_rewards_sw` |
-| Training | CTDE + global replay (paper) | **FRL**: local replay + `federated_averaging` |
+<p align="center"><sub>In-sample (N ≤ 7) vs out-of-sample (N > 7) composite channel quality. CTDE is the centralized CARLTON baseline; FA / FP are the federated methods in this repository.</sub></p>
 
 ---
 
-## Federated training flow
+## The paper
 
-```mermaid
-flowchart TB
-  subgraph server [Federated server]
-    GW[Global model weights]
-    FA[federated_averaging FedAvg]
-    GW --> FA
-    FA --> GW
-  end
+> **CARLTON FL: Federated Deep Reinforcement Learning for Distributed Channel Allocation in Cognitive Interference Networks**  
+> Tomer Baziza Paz, Yaniv Cohen, and Kobi Cohen
 
-  subgraph round [One communication round]
-    B1[Broadcast global_weights]
-    EP[Run episode via Coordinator]
-    LT[Local replay + local_train_steps]
-    UP[Collect agent.state_dict]
-    B1 --> EP --> LT --> UP
-    UP --> FA
-  end
+This repo is the code behind that manuscript: the **wireless simulator**, the **DeepMellow** learner, **federated** and **CTDE** training loops, and the scripts that produced the figures.
 
-  main[main_v3.run_federated_training] --> round
-  GW --> B1
-```
+It extends [CARLTON](https://doi.org/10.1109/TWC.2024.3489410) (*IEEE Trans. Wireless Commun.*, 2025). CARLTON trains with a **shared replay memory** (centralized training, decentralized execution). CARLTON FL removes that: raw sensing data never leave the network that produced them.
 
-**Per communication round:**
+| | CARLTON (CTDE) | **CARLTON FL** (this repo) |
+|--|----------------|----------------------------|
+| Execution | Distributed, no messages | Same |
+| Training memory | Global replay of all QVs | **Private** per-client replay |
+| What is shared | Raw experience | **Weights only** |
+| Aggregation | One central learner | **FedAvg** / **FedProx** |
 
-1. Sample a random scenario (`python_env` + network layout).
-2. **Broadcast** current global weights to every network manager agent.
-3. **Decentralized execution**: agents take turns choosing channels; environment computes SINR-based QV; coordinator assigns rewards.
-4. **Local training**: each agent updates its PyTorch model from its **private** replay buffer.
-5. **Upload** local `state_dict()` tensors.
-6. **FedAvg** → new global weights for the next round.
+LaTeX source: [`docs/paper_frl_carlton.tex`](docs/paper_frl_carlton.tex) · bibliography: [`docs/refs.bib`](docs/refs.bib) · Overleaf zip: [`docs/overleaf_carlton_fl.zip`](docs/overleaf_carlton_fl.zip)
 
 ---
 
-## Episode flow (single scenario)
+## What you can do here
 
-```mermaid
-sequenceDiagram
-  participant Main as main_v3
-  participant Worker as Worker
-  participant Coord as Coordinator
-  participant Env as python_env
-  participant Agent as Agent DeepMellow
-
-  Main->>Worker: worker(scenario, global_weights)
-  Worker->>Coord: coordinator()
-  Coord->>Env: reset()
-  loop Until done
-    Coord->>Agent: sample_action(state)
-    Coord->>Coord: personal + social reward
-    Coord->>Env: step(action, agent_id)
-    Env->>Env: SINR sensing create_sensed_vector
-    Env-->>Coord: QV observation
-    Coord->>Agent: store transition in local replay
-  end
-  Coord->>Agent: local_train_steps x learn()
-  Worker-->>Main: agents + metrics
-```
-
----
-
-## Repository structure
-
-```
-fed-channel-alloc/
-├── main_v3.py                 # Federated training entry point
-├── test_federated_run.py      # 2-round sanity check
-├── requirements.txt
-│
-├── BuildingBlocks/
-│   ├── Worker.py              # Thin wrapper → coordinator
-│   ├── Coordinator.py         # Multi-agent episode loop, rewards, local replay
-│   ├── Agent.py               # Agent API: act, learn, state_dict
-│   └── TrainBlock.py          # federated_averaging, broadcast helpers
-│
-├── DeepMellow_Single_agent/
-│   ├── DeepMellow_no_epsilon.py  # PyTorch DeepMellow + QResNet (active learner)
-│   ├── ReplayMemory.py           # Circular local experience buffer
-│   ├── DeepMellow.py             # Legacy TensorFlow variant (not used by main_v3)
-│   └── Nets_keras.py             # Legacy Keras nets (not used by main_v3)
-│
-├── SimulationEnvironments/
-│   ├── Pythonic_Environment.py   # Wireless env: SINR, step/reset, turn-taking
-│   ├── Egli.py                   # Path loss & spectral attenuation (Table I)
-│   ├── Env_Utiles.py             # dBm / Watt conversions
-│   └── test_env.py               # Small environment smoke test
-│
-├── Utils/
-│   ├── utils.py                  # creat_player, state shaping (CBR+QV), optional GRM merge
-│   ├── SetSpecificEnv.py         # Load fixed scenarios from scenarios_for_test/
-│   ├── RandomLocationOfNetworks.py
-│   └── ...                       # Analysis, inference, plotting helpers
-│
-├── scenarios_for_test/           # CSV-based layouts for evaluation
-├── main_v3_RL.py                 # Legacy inference script (TensorFlow-era)
-└── rewards_examination/          # Reward analysis notebooks/scripts
-```
-
----
-
-## Core modules (what each file does)
-
-### Training orchestration
-
-| File | Purpose |
-|------|---------|
-| [`main_v3.py`](main_v3.py) | Runs `communication_rounds` of FRL: scenario → worker → FedAvg. |
-| [`test_federated_run.py`](test_federated_run.py) | Runs **2** federated rounds with small settings; asserts loop completes. |
-| [`BuildingBlocks/Worker.py`](BuildingBlocks/Worker.py) | Calls `coordinator()` for one scenario. |
-| [`BuildingBlocks/TrainBlock.py`](BuildingBlocks/TrainBlock.py) | `federated_averaging()`, `broadcast_global_weights()`, `collect_local_weights()`. |
-
-### Multi-agent loop & rewards
-
-| File | Purpose |
-|------|---------|
-| [`BuildingBlocks/Coordinator.py`](BuildingBlocks/Coordinator.py) | Turn-based MARL loop; builds state `concatenate(CBR, QV)`; **Algorithm 2/3** rewards; local replay only (no central buffer by default). |
-| [`BuildingBlocks/Agent.py`](BuildingBlocks/Agent.py) | Wraps `DeepMellow`: `sample_action`, `learn`, `state_dict` / `load_state_dict`. |
-| [`Utils/utils.py`](Utils/utils.py) | `creat_player()`, `modify_obs_add_channnel_2b()`, `update_state()`, optional `save_to_gmb()` for legacy centralized replay. |
-
-### RL learner (PyTorch)
-
-| File | Purpose |
-|------|---------|
-| [`DeepMellow_Single_agent/DeepMellow_no_epsilon.py`](DeepMellow_Single_agent/DeepMellow_no_epsilon.py) | **Active** learner: `QResNet`, MellowMax backup, masked softmax policy, Huber loss, `get_state_dict()`. |
-| [`DeepMellow_Single_agent/ReplayMemory.py`](DeepMellow_Single_agent/ReplayMemory.py) | Stores `(action, obs, reward, done)` per agent; samples mini-batches for `learn()`. |
-
-### Wireless environment & SINR
-
-| File | Purpose |
-|------|---------|
-| [`SimulationEnvironments/Pythonic_Environment.py`](SimulationEnvironments/Pythonic_Environment.py) | `python_env`: multi-network simulation; **Eq. (2)–(7), (11)–(12)** in `Net.create_sensed_vector`. |
-| [`SimulationEnvironments/Egli.py`](SimulationEnvironments/Egli.py) | Egli path loss and inter-channel attenuation. |
-| [`Utils/SetSpecificEnv.py`](Utils/SetSpecificEnv.py) | Builds `python_env` from `scenarios_for_test/<name>/Locations.csv`. |
-
----
-
-## SINR → observation → state → action → reward
+1. **Run the simulator** — overlapping networks, Egli path loss, inter-carrier interference, SINR → quality vector.
+2. **Train federated agents** — FedAvg (`fedprox_mu=0`) or FedProx (`fedprox_mu=0.01`).
+3. **Train the CTDE baseline** — original CARLTON loop with a global replay buffer.
+4. **Reproduce the paper figures** — throughput, *E*-sweep, in/out-of-sample bars, CQ vs *N*.
 
 ```mermaid
 flowchart LR
-  subgraph physics [Environment]
-    PL[Path loss Egli]
-    I[Interference matrix]
-    SNR[SINR per user/channel]
-    QV[Quality vector QV]
-    PL --> I --> SNR --> QV
+  subgraph env [Simulator]
+    E[Egli path loss]
+    I[ICI / overlapping channels]
+    S[SINR → QV]
+    E --> I --> S
   end
-
-  subgraph rl [Coordinator + Agent]
-    CBR[Channel binary CBR]
-    S[state = CBR + QV]
-    A[action = channel index]
-    R[reward personal + social]
-    QV --> S
-    CBR --> S
-    S --> A
-    A --> R
+  subgraph clients [Network managers]
+    M1[Private replay 1]
+    M2[Private replay 2]
+    Mn[Private replay N]
+    Q[DeepMellow QResNet]
+    M1 --> Q
+    M2 --> Q
+    Mn --> Q
   end
-
-  A -->|step| physics
+  subgraph server [Server]
+    A[FedAvg / FedProx]
+  end
+  S --> clients
+  Q -->|weights only| A
+  A -->|broadcast| Q
 ```
-
-- **SINR** is computed in `Net.create_sensed_vector` (signal / interference + thermal noise), thresholded, averaged → **QV**.
-- **State** = binary encoding of current channel (**CBR**) concatenated with **QV** (paper Eq. 17).
-- **Action** = discrete channel in `{0, …, K-1}`.
-- **Reward** = `0.6 * r_personal + 0.4 * r_social` (paper Eq. 13; ρ=0.6 in code).
 
 ---
 
-## Installation
+## Repository map
 
-**Requirements:** Python 3.10+ recommended (tested with `py -3` on Windows).
+```
+fed-channel-alloc/
+├── main_v3.py                      FedAvg / FedProx entry point
+├── main_centralized.py             CTDE / CARLTON baseline
+├── test_federated_run.py           2-round sanity check
+├── BuildingBlocks/                 Episode loop, rewards, FedAvg
+├── DeepMellow_Single_agent/        PyTorch DeepMellow + replay
+├── SimulationEnvironments/         Wireless env (SINR, Egli, QV)
+├── Utils/                          State shaping, random maps, metrics
+├── scenarios_for_test/             Fixed CSV layouts
+├── experiments/                    Paper campaigns and plots
+└── docs/                           Manuscript, figures, Overleaf package
+```
+
+### Paper → file
+
+| Paper piece | File |
+|-------------|------|
+| Scenario, Egli, ICI, SINR, QV | [`SimulationEnvironments/Pythonic_Environment.py`](SimulationEnvironments/Pythonic_Environment.py), [`Egli.py`](SimulationEnvironments/Egli.py) |
+| State = CBR ∥ QV | [`Utils/utils.py`](Utils/utils.py) |
+| Personal / social reward | [`BuildingBlocks/Coordinator.py`](BuildingBlocks/Coordinator.py) |
+| QResNet, mellowmax, FedProx term | [`DeepMellow_Single_agent/DeepMellow_no_epsilon.py`](DeepMellow_Single_agent/DeepMellow_no_epsilon.py) |
+| FedAvg | [`BuildingBlocks/TrainBlock.py`](BuildingBlocks/TrainBlock.py) |
+| Federated training | [`main_v3.py`](main_v3.py) |
+| CTDE baseline | [`main_centralized.py`](main_centralized.py) |
+| Figs. 6–7 | [`experiments/eval_paper_fig15.py`](experiments/eval_paper_fig15.py) |
+| Fig. 4 | [`experiments/plot_throughput_curve.py`](experiments/plot_throughput_curve.py) |
+| Fig. 5 | [`experiments/plot_e_sweep.py`](experiments/plot_e_sweep.py) |
+
+---
+
+## Install
+
+Python 3.10+ recommended.
 
 ```bash
+git clone https://github.com/tomerbaziza/fed-channel-alloc.git
 cd fed-channel-alloc
-py -3 -m pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-On Linux/macOS, use `python3` instead of `py -3` if needed.
+On Windows: `py -3 -m pip install -r requirements.txt`.
+
+Dependencies: `numpy`, `torch`, `matplotlib`, `scipy`, `pandas`.
 
 ---
 
-## How to run
+## Run
 
-### Quick federated sanity check (2 rounds, ~30–60 s)
+All commands assume the **repository root**.
 
-```bash
-py -3 test_federated_run.py
-```
-
-Expected last line: `Federated sanity check passed.`
-
-### Full federated training
+### Sanity checks (about a minute)
 
 ```bash
-py -3 main_v3.py
+python test_federated_run.py      # FedAvg, 2 rounds
+python test_fedprox_run.py        # FedProx, 2 rounds
+python SimulationEnvironments/test_env.py
 ```
 
-Or from Python:
+You should see `Federated sanity check passed.` / `FedProx sanity check passed.`
+
+### Federated training (CARLTON FL)
 
 ```python
 from main_v3 import run_federated_training
 
-history, global_weights = run_federated_training(
-    communication_rounds=20,
-    local_train_steps=10,
-    number_of_channels=10,
+history, weights = run_federated_training(
+    communication_rounds=1000,   # paper: B
+    local_train_steps=10,        # paper: E
+    fedprox_mu=0.01,             # 0.0 → FedAvg
+    rho=1.0,                     # federated runs use a local reward
     min_nets=2,
-    max_nets=7,
+    max_nets=7,                  # training support
+    batch_size=32,
+    run_name="fedprox",
+    save_dir="Train_weights_frl/fedprox",
+    seed=0,
 )
 ```
 
-### Environment-only smoke test
+Or:
 
 ```bash
-py -3 SimulationEnvironments/test_env.py
+python main_v3.py
 ```
 
-### Fixed scenario (evaluation layout)
+### CTDE baseline (CARLTON)
+
+```bash
+python main_centralized.py --help
+```
+
+### Fixed evaluation map
 
 ```python
 from Utils.SetSpecificEnv import set_specific_env
@@ -251,60 +171,102 @@ obs, info = env.reset()
 
 ---
 
-## Key hyperparameters
+## How one federated round works
 
-| Parameter | Default | Location |
-|-----------|---------|----------|
-| Channels `K` | 10 | `Coordinator.NUM_OF_CHANNELS`, `main_v3` |
-| Communication rounds | 20 | `main_v3.run_federated_training` |
-| Local train steps / round | 10 | `local_train_steps` |
-| Replay capacity / agent | 10000 | `creat_player(max_experience=...)` |
-| Batch size | 64 | `ReplayMemory` / `creat_player` |
-| MellowMax ω | 0.02 | `mellowmax_constant` |
-| Discount γ | 0.9 | `gamma` |
-| Neighbor radius Γ | 500 m | `calculate_rewards_sw` |
-| SINR* threshold | 4 (dB-scale) | `create_sensed_vector` |
+```mermaid
+sequenceDiagram
+  participant Server
+  participant NM as Network managers
+  participant Env as Simulator
 
----
+  Server->>NM: broadcast global weights
+  loop until episode done
+    NM->>Env: channel action
+    Env->>NM: QV from SINR
+    NM->>NM: store transition in private replay
+  end
+  NM->>NM: E local DeepMellow steps
+  NM->>Server: upload weights
+  Server->>Server: FedAvg (FedProx is applied locally)
+```
 
-## Legacy vs active code paths
-
-| Component | Active (FRL) | Legacy |
-|-----------|----------------|--------|
-| Learner | `DeepMellow_no_epsilon.py` (PyTorch) | `DeepMellow.py`, `Nets_keras.py` (TensorFlow/Keras) |
-| Training | `main_v3.py` + FedAvg | Old centralized `save_to_gmb` + global replay |
-| Inference | Refactor TBD | `main_v3_RL.py` |
-
----
-
-## Paper reference map
-
-Full experimental results, metrics, hyperparameters, and a **comparison template** for future runs:  
-[`paper_reference/CARLTON_paper_results.md`](paper_reference/CARLTON_paper_results.md)
-
-| Paper part | Code location |
-|------------|----------------|
-| SINR Eq. (2)–(7) | `Pythonic_Environment.Net.create_sensed_vector`, `create_noise_matrix` |
-| QV Eq. (11)–(12) | `create_sensed_vector` (threshold + mean) |
-| Rewards Alg. 2–3, Eq. (13) | `Coordinator.calculate_rewards_*` |
-| State Eq. (17) | `modify_obs_add_channnel_2b`, `update_state` |
-| Policy Eq. (14)–(15) | `DeepMellow.sample_action`, `masking` |
-| Loss Eq. (16) | `DeepMellow.learn` (Huber + MellowMax) |
-| FRL (this repo) | `main_v3` + `TrainBlock.federated_averaging` |
+1. Sample a random geometry (`N ∈ {2,…,7}` during training).
+2. Broadcast the current global model.
+3. Each manager picks channels; the environment returns SINR-based **QV**.
+4. Transitions stay in that client’s **private** buffer.
+5. Each client takes **E** gradient steps (FedProx adds a proximal penalty toward the broadcast weights).
+6. The server averages the uploaded `state_dict`s (**FedAvg**).
 
 ---
 
-## Troubleshooting
+## Paper settings
 
-| Issue | Fix |
-|-------|-----|
-| `python` not found (Windows) | Use `py -3` instead of `python` |
-| `ModuleNotFoundError: torch` | `py -3 -m pip install -r requirements.txt` |
-| Very slow first run | PyTorch / scipy import and scenario simulation on CPU |
-| CUDA | Automatic if `torch.cuda.is_available()` in `DeepMellow` |
+| Parameter | Value |
+|-----------|-------|
+| Channels *K* | 10 |
+| Training *N* | 2–7 |
+| Evaluation *N* | 2–15 |
+| Rounds *B* | 1000 |
+| Local steps *E* | 10 |
+| FedProx μ | 0.01 |
+| ρ (federated) | 1.0 |
+| ρ (CTDE) | 0.7 |
+| Γ | 500 m |
+| Batch | 32 |
+| γ | 0.9 |
+| MellowMax ω | 0.02 |
+| Q-network | 3 × 128, LeakyReLU 0.2 |
+
+Full campaigns (`experiments/run_main_comparison_multiseed.py`) are 30 seeds × 1000 rounds and take many hours. The sanity checks above are enough to verify the code path.
 
 ---
 
-## License & citation
+## Figures in the manuscript
 
-If you use this code academically, cite the CARLTON paper ([arXiv:2402.17773](https://arxiv.org/abs/2402.17773)) and note this federated PyTorch refactor.
+<p align="center">
+  <img src="docs/figs/campaign/throughput_vs_round.png" width="90%" alt="Shannon throughput vs training round">
+</p>
+
+<p align="center">
+  <img src="docs/figs/campaign/fig13_composite_vs_n.png" width="72%" alt="Composite channel quality versus number of networks">
+</p>
+
+Rebuild plots from saved results (no retraining):
+
+```bash
+python experiments/replot_paper_figs.py
+```
+
+Pack a zip of the paper + simulator (for sharing a snapshot):
+
+```bash
+python scripts/pack_paper_release.py
+```
+
+Output: `dist/CARLTON_FL_code_and_simulation.zip`.
+
+---
+
+## Citation
+
+```bibtex
+@article{cohen2024carlton,
+  author  = {Y. Cohen and T. Gafni and R. Greenberg and K. Cohen},
+  title   = {{SINR}-aware deep reinforcement learning for distributed dynamic
+             channel allocation in cognitive interference networks},
+  journal = {IEEE Trans. Wireless Commun.},
+  volume  = {24},
+  number  = {1},
+  pages   = {228--243},
+  month   = jan,
+  year    = {2025}
+}
+```
+
+Please also cite the CARLTON FL manuscript when using the federated code in this repository.
+
+---
+
+## License
+
+Research code accompanying the CARLTON / CARLTON FL papers. Academic use: please cite the papers above.

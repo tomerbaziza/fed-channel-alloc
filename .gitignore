@@ -23,6 +23,9 @@ experiments/results/**
 !experiments/results/main_comparison_rho1_multiseed_20260701/plots/**
 !experiments/results/main_comparison_rho1_multiseed_20260701/aggregated_summary.json
 
+# Packed code-release zip (regenerate with scripts/pack_paper_release.py)
+dist/
+
 # LaTeX build artifacts
 docs/*.aux
 docs/*.log
