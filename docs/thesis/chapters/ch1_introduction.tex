@@ -1,0 +1,238 @@
+% =============================================================================
+\chapter{Introduction}
+\label{ch:intro}
+% Regulation items 1 (problem, topic, research questions/hypotheses) and
+% 4 (goals and central claim).
+% =============================================================================
+
+\section{Background and Motivation}
+\label{sec:intro-motivation}
+
+Wireless connectivity has become a basic infrastructure service, and the number
+of devices and independently operated networks that share the radio spectrum
+keeps growing. Licensed spectrum is scarce and expensive, while unlicensed and
+shared bands are increasingly crowded. Cognitive radio was proposed precisely to
+let radios sense their environment and adapt their spectrum use to it rather
+than relying on a fixed, centrally planned assignment~\cite{mitola1999cognitive,
+haykin2005cognitive}. The same need reappears today in 6G in-X subnetworks,
+vehicular ad-hoc networks, industrial sensor networks and wireless mesh
+networks, where many networks that are managed by different owners must coexist
+in a common band~\cite{adeogun2022multi,du2022multi,cohen2024carlton}. In such
+deployments the traffic, the topology and the interference change continuously,
+so a static channel plan quickly becomes obsolete.
+
+This thesis studies \emph{adaptive spectrum coordination} (ASC): the closed-loop
+process in which every network repeatedly observes the quality of the available
+channels, selects the channel on which it operates, observes the consequences of
+that decision, and revises it as conditions change. Dynamic channel allocation
+(DCA) is the concrete realization of ASC considered here. Each network is
+controlled by a \emph{network manager} that collects measurements from the users
+of its own network and decides on a single operating channel. The managers do
+not exchange messages with one another at decision time, so coordination among
+networks must emerge from the decision rules they learn.
+
+Two developments make this problem timely. First, machine learning, and deep
+reinforcement learning (DRL) in particular, has shown that effective spectrum
+access policies can be learned directly from interaction rather than derived
+from hand-crafted models~\cite{naparstek2019deep,cohen2024carlton}. Second, the
+research community and the IEEE Journal on Selected Areas in Communications call
+on \emph{agentic AI} --- autonomous agents that perceive, remember, reason, act
+and coordinate --- as an organizing principle for next-generation intelligent
+networks~\cite{elkael2025agentran,ameur2026llm,cai2026federated}. A network
+manager that learns an ASC policy is a natural example of such an agent. What
+remains open is how a population of these agents can \emph{learn together}
+without sending their raw operational data to a single central learner.
+
+\section{Problem Definition}
+\label{sec:intro-problem}
+
+The problem addressed in this thesis is distributed channel selection by $N$
+coexisting networks that share a band divided into $K$ channels. Four properties
+make it considerably harder than a textbook channel-assignment problem.
+
+\emph{Interference coupling through partially overlapping channels.} Most
+learning-based formulations assume orthogonal channels, so that two networks
+interfere only when they choose the same channel. In practice spectral leakage,
+filter roll-off and hardware imperfections produce \emph{inter-carrier
+interference} (ICI): a transmission on one channel deposits energy in its
+neighbors, attenuated according to the spectral distance~\cite{mishra2006overlapped}.
+With ICI, the quality of a channel depends on the channels used by all nearby
+networks and on their distances, so the conflict structure is weighted and
+non-binary rather than a simple collision graph.
+
+\emph{Partial observability.} A manager does not observe the interference field.
+Its users measure their signal-to-interference-plus-noise ratio (SINR) on each
+channel and report only whether it exceeds a quality-of-service (QoS) threshold.
+The manager aggregates these binary reports into a quality vector that is
+compact, but necessarily a lossy projection of the global
+state~\cite{adeogun2022multi,naparstek2018deep,kaur2023deep}.
+
+\emph{Non-stationarity and coupled learning.} When one manager switches channel,
+it changes the interference that its neighbors observe, and hence their
+observations, rewards and subsequent decisions. Every agent therefore learns in
+an environment that is shaped by the concurrently learning policies of the
+others~\cite{du2022multi,adeogun2023distributed,busoniu2008comprehensive}.
+
+\emph{Computational hardness and the cost of change.} Computing the best joint
+assignment generalizes graph coloring to weighted interference and is
+intractable for repeated centralized optimization~\cite{blum2003metaheuristics}.
+Moreover, every channel change interrupts service, so a good policy must react
+quickly to interference while avoiding unnecessary spectrum mobility.
+
+The state of the art for this exact setting is CARLTON~\cite{cohen2024carlton},
+which learns DeepMellow~\cite{kim2019deepmellow} value functions for the
+managers under \emph{centralized training with decentralized execution} (CTDE).
+Execution in CARLTON is fully distributed, but training is not: the interaction
+tuples of every network --- observations, actions and rewards --- are transferred
+to a global replay memory from which a single central learner performs all
+gradient updates. This creates a dependence on a central entity that collects
+raw operational data from networks that may belong to different operators, and
+it concentrates computation on one node~\cite{niknam2020federated,lim2020federated}.
+The problem studied in this thesis is therefore:
+
+\begin{quote}
+\emph{How can independently managed network managers learn an
+interference-aware adaptive spectrum coordination policy collectively, when the
+interaction experience generated in each network must remain in that network?}
+\end{quote}
+
+\section{Federated Agentic AI as a Solution Approach}
+\label{sec:intro-approach}
+
+Federated learning (FL) trains a shared model by letting clients compute local
+updates on their own data and exchanging only model parameters with an
+aggregation server~\cite{mcmahan2017fedavg,kairouz2021advances}. Federated
+reinforcement learning (FRL) applies the same idea to agents that generate their
+own data through interaction~\cite{zhuo2019federated,qi2021federated}. The
+combination of autonomous, closed-loop agents with federated model sharing is
+what is meant in this thesis by \emph{federated agentic AI}.
+
+Applying FRL to interference-coupled ASC is not a direct transfer of existing
+methods. In conventional FL the clients hold fixed datasets that are merely
+heterogeneous; here the clients' data are generated by policies that interact
+with each other through the shared spectrum. The experience of one agent depends
+on the decisions of its neighbors, and it changes as all agents learn. Long
+phases of local training are attractive because they reduce communication, but
+they also let the local models drift apart~\cite{li2020fedprox,
+karimireddy2020scaffold}. The approach developed here, \FASCIA{}, combines three
+design elements to address this: a persistent private replay memory per agent, a
+target-network-free value learner whose model state is a single parameter
+vector, and proximal regularization of the local updates. Chapter~\ref{ch:algorithm}
+describes the algorithm in detail.
+
+\section{Research Questions and Hypotheses}
+\label{sec:intro-rq}
+
+The thesis addresses four research questions.
+
+\begin{description}
+\item[RQ1 (performance under federation).] Can federated agentic learning, in
+which raw interaction experience never leaves its network, reach the
+channel-quality performance of the centralized CTDE benchmark on the network
+densities seen during training?
+\item[RQ2 (generalization).] Does the federated model generalize to denser
+deployments than those seen during training, and how does its degradation
+compare with that of the centralized benchmark?
+\item[RQ3 (federated optimization design).] How do the aggregation strategy
+(\FedAvg{} versus \FedProx{}) and the number of local updates $E$ between
+aggregations affect coordination performance under interference-coupled,
+heterogeneous experience?
+\item[RQ4 (value and cost).] How much does learned coordination gain over
+non-learning distributed heuristics, and what is the communication cost of
+replacing experience pooling with model aggregation?
+\end{description}
+
+The questions are made testable through four hypotheses. The primary metric is
+the composite channel quality $\Ebb[(\CQbar+\minCQ)/2]$, which combines the
+average quality of the networks with the quality of the worst-served network
+(Section~\ref{sec:method-metrics}). Differences are evaluated with paired 95\%
+confidence intervals (CIs) over evaluation games, and an equivalence margin of
+$\delta=0.02$ is used, a tolerance that is smaller than the 2--2.5\% gap that
+CARLTON reports between its in-sample performance and a centralized
+graph-coloring bound~\cite{cohen2024carlton}.
+
+\begin{description}
+\item[H1.] In the training regime ($N\leq7$), the composite channel quality of
+both \FASCIA{} variants is equivalent to that of CTDE within $\pm\delta$, i.e.,
+the 95\% paired CI of the difference lies inside $[-0.02,0.02]$.
+\item[H2.] The same equivalence holds for unseen densities ($N>7$).
+\item[H3.] Proximal regularization improves generalization: the out-of-sample
+composite quality of \FASCIAFP{} exceeds that of \FASCIAFA{} (paired CI above
+zero).
+\item[H4.] Learned coordination outperforms the jamming-avoidance heuristic in
+both regimes, and the margin grows for denser, unseen deployments.
+\end{description}
+
+The effect of $E$ (part of RQ3) is studied as an exploratory sensitivity
+analysis rather than as a hypothesis, because it was used to select the
+operating point of the main experiments.
+
+\section{Research Goals and Central Claim}
+\label{sec:intro-goals}
+
+The goals of the research are: (i) to formulate interference-aware ASC as a
+federated agentic learning problem with an explicit information structure in
+which experience stays local; (ii) to design a federated multi-agent DRL
+algorithm that remains stable under heterogeneous and interference-coupled
+local experience; (iii) to evaluate it quantitatively against a validated
+centralized benchmark and against distributed heuristics, including
+generalization beyond the training regime; and (iv) to release a reproducible
+implementation of the simulator and of the full training and evaluation
+pipeline.
+
+The central claim of the thesis is that \emph{federated model-level coordination
+is an effective substitute for centralized experience pooling in
+interference-aware adaptive spectrum coordination}: networks that never share
+their raw measurements can learn coordination policies whose channel quality is
+statistically indistinguishable from that of the centralized benchmark on the
+training densities and remains close to it on unseen densities.
+
+\section{Contributions}
+\label{sec:intro-contrib}
+
+The thesis makes the following contributions.
+
+\begin{enumerate}
+\item \emph{Problem formulation.} It formulates adaptive spectrum coordination
+under ICI as a federated agentic AI problem, in which autonomous managers learn
+from partial, heterogeneous and mutually coupled local experience, and it makes
+the information structure explicit: what remains local, what is exchanged, and
+what is not guaranteed (Chapter~\ref{ch:model}).
+\item \emph{Algorithm.} It develops \FASCIA{}, which combines persistent private
+replay memories, a target-network-free Mellowmax value learner and
+\FedAvg{}/\FedProx{} aggregation, and it derives the model size and the
+per-round communication cost of the scheme (Chapter~\ref{ch:algorithm}).
+\item \emph{Validated experimental methodology.} It builds a reproducible
+evaluation protocol with \NumSeeds{} independent training seeds per method,
+\NumGames{} paired evaluation games per method and paired confidence intervals,
+and it validates the centralized baseline against the original CARLTON
+implementation (Chapters~\ref{ch:method} and~\ref{ch:results}).
+\item \emph{Empirical findings.} It shows that federation matches the
+centralized benchmark in the training regime, that proximal regularization is
+what keeps the federated model close to it on unseen densities, and that the
+intermediate range of local steps $E$ is preferable (Chapters~\ref{ch:results}
+and~\ref{ch:discussion}).
+\item \emph{Open implementation.} The simulator, the training code, the
+evaluation scripts and the scripts that regenerate every number and figure of
+this thesis are released as open-source code~\cite{baziza2026code}.
+\end{enumerate}
+
+Part of this work was submitted for publication to the IEEE Journal on Selected
+Areas in Communications (Appendix~\ref{app:publications}).
+
+\section{Thesis Organization}
+\label{sec:intro-organization}
+
+Chapter~\ref{ch:background} presents the theoretical background on wireless
+interference, reinforcement learning and federated learning.
+Chapter~\ref{ch:literature} reviews the related literature and compares this work
+critically with it. Chapter~\ref{ch:model} formulates the system model and the
+problem, and Chapter~\ref{ch:algorithm} develops the \FASCIA{} algorithm.
+Chapter~\ref{ch:method} describes the research methodology: the choice of a
+simulation study, the simulator, the training and evaluation protocols, the
+metrics and the statistical analysis. Chapter~\ref{ch:results} reports the
+results, Chapter~\ref{ch:discussion} discusses them together with their
+reliability and limitations, and Chapter~\ref{ch:conclusions} concludes. The
+appendices contain the notation, the full hyperparameters, additional results,
+the derivation of the communication cost, a reproducibility guide and the
+publication record.

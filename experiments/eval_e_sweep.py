@@ -152,8 +152,8 @@ def plot(results, out_path: Path, chosen_e: int = 10):
         means = np.array([results[str(e)][key]["mean"] for e in es])
         stds = np.array([results[str(e)][key]["std"] for e in es])
         ax.errorbar(
-            xpos, means, yerr=stds, marker="o", color=color,
-            capsize=3, linewidth=1.8, markersize=6,
+            xpos, means, yerr=stds, fmt="o", color=color,
+            capsize=3, linewidth=0, elinewidth=1.4, markersize=6,
         )
         best_i = int(np.nanargmax(means))
         if chosen_e in es:

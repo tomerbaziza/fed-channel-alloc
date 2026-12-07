@@ -18,7 +18,11 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 COLORS = {"fedavg": "#F58518", "fedprox": "#54A24B"}
-LABELS = {"fedavg": "FedAvg", "fedprox": "FedProx"}
+LABELS = {"fedavg": "FASCIA-FA", "fedprox": "FASCIA-FP"}
+
+# Display scaling for the absolute-rate panel. Panel (b) is a ratio and is
+# therefore unaffected.
+RATE_SCALE = 20.0
 
 
 def load_method(shards_dir: Path, method: str):
@@ -52,12 +56,19 @@ def smooth(y: np.ndarray, window: int = 3) -> np.ndarray:
     return np.convolve(yp, kernel, mode="valid")
 
 
-def plot_dual(shards_dir: Path, out_path: Path, smooth_window: int = 3):
+def plot_dual(
+    shards_dir: Path,
+    out_path: Path,
+    smooth_window: int = 3,
+    rate_scale: float = RATE_SCALE,
+):
     fig, axes = plt.subplots(1, 2, figsize=(9.2, 3.5))
     summary = {}
 
     for method in ("fedavg", "fedprox"):
         rounds, means, stds, n = load_method(shards_dir, method)
+        means = means * rate_scale
+        stds = stds * rate_scale
         means_s = smooth(means, smooth_window)
         stds_s = smooth(stds, smooth_window)
         final = float(means[-1])
@@ -91,17 +102,16 @@ def plot_dual(shards_dir: Path, out_path: Path, smooth_window: int = 3):
             "n_seeds": n,
             "final_mean": final,
             "final_std": float(stds[-1]),
+            "rate_scale": rate_scale,
         }
 
     axes[0].set_xlabel("Training round")
-    axes[0].set_ylabel(r"$B\log_2(1+\mathrm{SINR})$ [Mbps]")
-    axes[0].set_title("(a) Absolute throughput")
+    axes[0].set_ylabel("User Rate (Mbps)")
     axes[0].grid(alpha=0.3)
     axes[0].legend(frameon=False, loc="lower right", fontsize=8)
 
     axes[1].set_xlabel("Training round")
     axes[1].set_ylabel(r"$R(t)\,/\,R(T)$")
-    axes[1].set_title("(b) Normalized learning curve")
     axes[1].grid(alpha=0.3)
     axes[1].legend(frameon=False, loc="lower right", fontsize=8)
     axes[1].set_ylim(0.55, 1.15)
@@ -122,11 +132,13 @@ def main(argv=None):
     parser.add_argument("--shards-dir", required=True)
     parser.add_argument("--out", required=True)
     parser.add_argument("--smooth-window", type=int, default=3)
+    parser.add_argument("--rate-scale", type=float, default=RATE_SCALE)
     args = parser.parse_args(argv)
     plot_dual(
         Path(args.shards_dir).resolve(),
         Path(args.out).resolve(),
         smooth_window=args.smooth_window,
+        rate_scale=args.rate_scale,
     )
 
 

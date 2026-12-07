@@ -1,0 +1,62 @@
+% English abstract (regulation: <= 3 pages, Roman page numbers, same format as
+% the Hebrew abstract: four paragraphs -- problem, method, methodology,
+% results and conclusions -- followed by keywords).
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\label{ch:abstract}
+
+Emerging 6G and cognitive radio deployments place many independently managed
+wireless networks in the same frequency band. When the band is divided into
+partially overlapping channels, the transmissions of one network leak into
+neighboring channels, so the channel decisions of different networks are coupled
+through inter-carrier interference (ICI). Each network manager observes only a
+compressed local view of this interference field, its environment changes
+whenever another manager switches channel, and the optimal joint assignment is a
+weighted graph-coloring problem that cannot be recomputed centrally at the pace
+of network dynamics. Deep reinforcement learning can learn effective distributed
+channel-selection policies, but the strongest existing method for this setting,
+CARLTON, trains them by pooling the raw interaction experience of all networks in
+a central replay memory. This thesis asks whether comparable coordination quality
+can be learned when the experience never leaves the network that generated it.
+
+To answer this question, the thesis develops \FASCIA{} (Federated Agentic
+Spectrum Coordination with Interference Awareness). Every network manager is
+treated as an autonomous AI agent and as a federated client: it keeps a
+persistent private replay memory, learns a channel-selection value function with
+the target-network-free DeepMellow learner, performs $E$ local updates per
+communication round, and uploads only model parameters. A server aggregates the
+models with \FedAvg{} (\FASCIAFA{}) or with \FedProx{} (\FASCIAFP{}), whose
+proximal term limits the model drift caused by heterogeneous and
+interference-coupled local experience. After training, every agent selects its
+channel from local measurements only, without message exchange.
+
+The study is quantitative and simulation-based. The simulator models spatially
+random deployments, Egli path loss, $K=10$ partially overlapping channels with a
+spectral attenuation profile, and binary SINR reports aggregated into a quality
+vector. Each learning method was trained with \NumSeeds{} independent seeds for
+$1000$ rounds on networks with $N\leq 7$, and evaluated on \NumGames{} paired
+games covering $N=2,\dots,15$, where $N>7$ tests generalization to unseen
+densities. The centralized baseline (CTDE) is a PyTorch reimplementation of
+CARLTON that was validated against the original implementation. Results are
+reported with paired 95\% confidence intervals.
+
+In the training regime, the composite channel quality
+$\Ebb[(\CQbar+\minCQ)/2]$ is \CompInCTDE{} for CTDE, \CompInFA{} for
+\FASCIAFA{} and \CompInFP{} for \FASCIAFP{}; both federated differences lie
+within $\pm0.02$ of CTDE. For unseen densities, \FASCIAFP{} reaches
+\CompOutFP{} versus \CompOutCTDE{} for CTDE (paired difference \DiffOutFP{},
+95\% CI [\DiffOutFPlo{}, \DiffOutFPhi{}]), whereas \FASCIAFA{} shows a larger
+gap; proximal regularization therefore mainly helps generalization. Both
+federated variants outperform the jamming-avoidance heuristic by about
+\DiffInFPJARabs{} in-sample and \DiffOutFPJARabs{} out-of-sample. Federation does
+not reduce uplink traffic: each client uploads \ModelKB{}~kB of parameters per
+round, against \CTDEUploadKB{}~kB of raw transitions in centralized training. Its
+benefit is that raw measurements stay local. The thesis concludes that federated model-level
+coordination is an effective alternative to centralized experience pooling for
+interference-aware adaptive spectrum coordination, within the limits of a
+simulation study and without a formal privacy guarantee.
+
+\vspace{0.5\baselineskip}
+\noindent\textbf{Keywords:} agentic AI, federated reinforcement learning,
+adaptive spectrum coordination, dynamic channel allocation, inter-carrier
+interference, DeepMellow, FedProx.

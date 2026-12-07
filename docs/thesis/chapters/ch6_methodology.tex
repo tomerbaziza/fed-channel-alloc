@@ -1,0 +1,260 @@
+% =============================================================================
+\chapter{Research Methodology and Experimental Design}
+\label{ch:method}
+% Regulation item 5: data-collection method, the alternatives that were
+% considered, and the justification of the choice made.
+% =============================================================================
+
+\section{Research Approach and Choice of Method}
+\label{sec:method-approach}
+
+The research is quantitative and experimental: the research questions concern
+the performance of learning algorithms in a stochastic, multi-agent environment,
+and they are answered by measuring that performance under controlled conditions.
+Three ways of collecting the required data were considered.
+
+\emph{Analytical evaluation} would provide exact statements, but the coupled
+learning dynamics of several deep RL agents over a weighted interference graph do
+not admit a tractable analysis; even the underlying static allocation problem is
+a weighted generalization of graph coloring~\cite{blum2003metaheuristics}.
+Analysis is therefore used in this thesis only for the cost derivations of
+Section~\ref{sec:alg-cost}.
+
+\emph{Measurements on a physical testbed}, for example with software-defined
+radios, would provide the highest realism. They were not chosen as the primary
+method for three reasons: the questions require thousands of independent
+deployments with different network counts and geometries, which a testbed cannot
+generate; the evaluation requires counterfactual information, namely the quality
+that every network \emph{would} obtain on every channel, which a testbed does not
+expose; and a comparison of methods requires that all methods face exactly the
+same conditions, which uncontrolled radio environments do not provide.
+Recorded datasets have the same counterfactual problem, because channel selection
+changes the data that would have been recorded.
+
+\emph{Simulation} with a validated propagation and interference model was
+therefore chosen. It provides repeatable, paired comparisons, ground-truth
+metrics, and the scale needed for statistical inference. Its main cost is that the
+conclusions hold for the simulated model; this limitation is examined in
+Section~\ref{sec:disc-validity}. The simulator is the one used by
+CARLTON~\cite{cohen2024carlton}, which has two advantages: its physical model has
+been published and reviewed, and the results of this thesis can be related
+directly to the published centralized results.
+
+\section{Simulation Environment and Implementation}
+\label{sec:method-implementation}
+
+The environment, the agents, the learners and the training and evaluation loops
+are implemented in Python with NumPy and PyTorch. The code is organized in
+modules that map one-to-one onto the model of Chapters~\ref{ch:model}
+and~\ref{ch:algorithm}: the wireless environment computes path loss,
+interference and the quality vectors~\eqref{eq:model-qv}; a coordinator runs the
+turn-based scenario, computes the rewards and stores the transitions; the
+DeepMellow learner implements the value network, the mellowmax target, masking,
+exploration and the optional proximal term; and the federated training loop
+implements Algorithm~\ref{alg:alg-fascia}, while a separate loop implements the
+CTDE benchmark. Sanity tests check that the federated loop completes, that the
+FedProx path runs, that $\mu=0$ follows the FedAvg code path, and that the
+persistent replay memories grow across rounds; a smoke test confirms that
+learning progresses with private per-client memories. All random number generators are
+seeded, and every run stores its configuration together with its results.
+Appendix~\ref{app:repro} maps the components to files and lists the commands that
+reproduce every result of this thesis.
+
+\section{Scenario Generation and Physical Parameters}
+\label{sec:method-scenarios}
+
+Every training round and every evaluation game uses a new scenario generated as
+described in Section~\ref{sec:model-deployment}. Table~\ref{tab:method-sim} lists
+the physical and scenario parameters.
+
+\begin{table}[!htb]
+\centering
+\caption[Simulation parameters]{Simulation parameters (identical for all
+methods).}
+\label{tab:method-sim}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Parameter & Value \\
+\midrule
+Number of channels $K$ & 10, carriers 208--226 MHz, 2 MHz spacing \\
+Channel bandwidth $B$ & 2 MHz \\
+Spectral attenuation $T(k,\tilde{k})$ & Table~\ref{tab:model-attenuation} \\
+Propagation model & Egli; antenna heights 1 m, unit gains \\
+Transmit power & 2 dBW (32 dBm) per user \\
+Thermal noise floor $I_{T}$ & $-104.9$ dBm \\
+Users per network $M^{n}$ & $\mathcal{U}\{1,\dots,15\}$ \\
+User placement & Gaussian around the center, std 50 m per axis \\
+Distance between centers & $\mathcal{U}[50,500]$ m, angle $\mathcal{U}[0,2\pi]$ \\
+Networks per training scenario & $N\in\{2,\dots,7\}$ \\
+Networks per evaluation game & $N\in\{2,\dots,15\}$ \\
+Decision points per network $T$ & 20 \\
+Fading and shadowing & not modelled (deterministic path loss) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Methods under Comparison}
+\label{sec:method-methods}
+
+Five methods are evaluated on identical games.
+
+\begin{itemize}
+\item \textbf{\FASCIAFA{}} --- \FASCIA{} with \FedAvg{} aggregation ($E=10$,
+$\mu=0$).
+\item \textbf{\FASCIAFP{}} --- \FASCIA{} with \FedProx{} local objectives ($E=10$,
+$\mu=0.01$).
+\item \textbf{CTDE (centralized)} --- the CARLTON centralized-training benchmark
+(Section~\ref{sec:alg-ctde}), the state of the art for this model and the
+reference that federation must approach.
+\item \textbf{JAR} --- the Jamming Avoidance Response heuristic used as a
+distributed baseline in CARLTON: a network moves to an adjacent channel only if
+this improves its channel quality by at least 0.05.
+\item \textbf{RA} --- the Random Agent~\cite{cohen2017distributed}: each network
+keeps the random channel it starts with. RA measures the quality obtainable
+without any coordination.
+\end{itemize}
+
+The selection covers the three relevant reference points: the best centralized
+learner, a sensible non-learning distributed rule, and no coordination at all.
+Other methods that appear in the related literature were not re-run: the
+centralized graph-coloring allocator is not implementable in a distributed system
+and serves in CARLTON as an upper bound, and the learning schemes QDSA,
+MADDQN-DCA and IDSA were outperformed by CARLTON in its published
+evaluation~\cite{cohen2024carlton}. Their published relation to CARLTON is used
+in the discussion, but no new numbers are reported for them.
+
+\section{Training Protocol}
+\label{sec:method-training}
+
+Each learning method was trained with \NumSeeds{} independent seeds. Every run
+consists of $R=1000$ communication rounds (federated methods) or 1000 episodes
+(CTDE), each with a freshly generated scenario with $N\in\{2,\dots,7\}$, followed
+by 100 inference episodes with frozen parameters. Table~\ref{tab:method-hyper}
+lists the hyperparameters.
+
+\begin{table}[!htb]
+\centering
+\caption[Training hyperparameters]{Training hyperparameters of the federated
+methods and of the centralized benchmark.}
+\label{tab:method-hyper}
+\begin{tabular}{@{}p{0.33\textwidth}p{0.29\textwidth}p{0.29\textwidth}@{}}
+\toprule
+Hyperparameter & \FASCIA{} (FA / FP) & CTDE \\
+\midrule
+Rounds / episodes & 1000 & 1000 \\
+Value network & 3 layers, 128 units & same \\
+Optimizer & Adam & Adam \\
+Learning rate & $2.5\times10^{-4}$ & $2.5\times10^{-4}\to10^{-4}$ \\
+Mellowmax temperature $\omega$ & 0.02 & $0.02\to0.2$ \\
+Discount factor $\gamma$ & 0.9 & 0.9 \\
+Huber parameter $\delta$ & 1 & 1 \\
+Mini-batch size $b_{z}$ & 32 & 32 \\
+Replay memory & private, $10^{4}$ per client & global, $10^{5}$ \\
+Updates per round & $E=10$ per client & $N_{E}=40$, central \\
+Proximal coefficient $\mu$ & 0 (FA), 0.01 (FP) & -- \\
+Reward weight $\rho$ & 1 (personal only) & 0.7 (with social) \\
+Exploration $\epsilon_{b}$ & $0.5\to0.01$, first half & same \\
+Seeds & \NumSeeds{} & \NumSeeds{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The operating point $E=10$, $\mu=0.01$ was chosen from preliminary sweeps of $E$
+and $\mu$ carried out before the main campaign, and it was confirmed afterwards by
+the dense sensitivity study over $E$ reported in Section~\ref{sec:res-esweep}. The
+CTDE settings are those of CARLTON. In
+addition to the main campaign, two auxiliary studies were run: a throughput study
+in which the federated models of three seeds were checkpointed during training and
+evaluated on a common set of twelve in-sample scenarios per checkpoint; and the
+sensitivity study over $E\in\{1,2,5,10,15,20,40,60,80,120,200,300\}$ for
+\FASCIAFP{}, in which the final models of three seeds per value of $E$ were
+evaluated on a common set of 30 in-sample games.
+
+\section{Evaluation Protocol}
+\label{sec:method-evaluation}
+
+The main evaluation follows the CARLTON protocol: for every
+$N\in\{2,\dots,15\}$, 30 games are played by every method, for a total of
+\NumGames{} games per method. Games with $N\leq7$ (\NumInGames{} games) are
+\emph{in-sample}, i.e., within the network densities seen in training; games with
+$N>7$ (\NumOutGames{} games) are \emph{out-of-sample} and test generalization to
+denser deployments.
+
+The design is paired. Game $g$ at network count $N$ is generated from the same
+random seed for every method, so all methods face exactly the same geometry, user
+counts and initial channels. For the learning methods, game $g$ is played with
+the model of training seed $g$, so that the 30 games of every $N$ cover the 30
+independently trained models of each method. Paired comparisons therefore remove
+the variability due to the scenario, and the variability across training seeds is
+represented in every network count.
+
+\section{Performance Metrics}
+\label{sec:method-metrics}
+
+All metrics are computed at the end of a game from the final channels
+$c^{n}(T)$ and the game history.
+
+\paragraph{Channel quality.} The average and the minimum channel quality are
+\begin{equation}
+\CQbar=\frac{1}{N}\sum_{n=1}^{N}\mathrm{QV}^{n}_{c^{n}(T)}(T),\qquad
+\minCQ=\min_{n}\mathrm{QV}^{n}_{c^{n}(T)}(T),
+\label{eq:method-cq}
+\end{equation}
+and the primary metric is the composite channel quality
+\begin{equation}
+\mathrm{CQ}_{\mathrm{comp}}=\Ebb\Bigl[\frac{\CQbar+\minCQ}{2}\Bigr],
+\label{eq:method-cqcomp}
+\end{equation}
+which rewards both the average allocation quality and the quality of the
+worst-served network, in line with the constrained objective~\eqref{eq:model-objective}.
+
+\paragraph{Spectrum mobility and convergence.} Let $\mathrm{ANCC}$ be the average
+number of channel changes per network during a game. Its score is
+$\mathrm{ANCCS}=1-\frac{1}{N}\sum_{n}\mathrm{NCC}^{n}/T_{n}$, where
+$\mathrm{NCC}^{n}$ is the number of changes of network $n$ and $T_{n}$ its number of
+decisions. The convergence time $\mathrm{CT}$ is the latest step at which any
+network last changed its channel, and the convergence-time score is
+$\mathrm{CTS}=1-\mathrm{CT}/T_{\max}$, where $T_{\max}$ is the length of the game.
+
+\paragraph{Spectrum efficiency.} For each network, the root mean square of its final
+quality vector over the available channels measures how much usable spectrum it
+still sees; the spectrum-efficiency score (SES) averages this quantity over the
+networks.
+
+\paragraph{Weighted score.} Following CARLTON, the weighted score combines the
+four measures,
+\begin{equation}
+\mathrm{WS}=0.4\,\CQbar+0.1\,\mathrm{ANCCS}+0.4\,\mathrm{CTS}+0.1\,\mathrm{SES}.
+\label{eq:method-ws}
+\end{equation}
+
+\paragraph{User rate.} The physical rate delivered by an allocation is measured by
+the Shannon rate $R^{n}_{j}=B\log_{2}(1+\mathrm{SINR}^{n}_{j,c^{n}})$ with
+$B=2$~MHz, averaged over the users of each network and then over the networks of
+a scenario.
+
+\section{Statistical Analysis}
+\label{sec:method-statistics}
+
+Results are reported as means with 95\% confidence intervals. For a single
+method, the CI of the mean over games is computed with the Student $t$
+distribution. For comparisons between methods, the paired design is exploited:
+for each game the difference between the two methods is computed, and the CI of
+the mean difference is again $t$-based. Because the paired differences remove the
+variance due to the scenario, these intervals are considerably narrower than
+those of unpaired comparisons, and they are the basis for the hypothesis tests.
+
+The hypotheses of Section~\ref{sec:intro-rq} are evaluated with criteria fixed in
+advance. Equivalence (H1, H2) is accepted when the paired 95\% CI lies entirely
+within $[-\delta,\delta]$ with $\delta=0.02$; an improvement (H3, H4) is accepted
+when the paired CI lies entirely above zero. Per-network-count results are
+reported with their own CIs, but since 14 such intervals are examined, individual
+intervals that exclude zero are interpreted with caution. Training curves are
+reported as means and standard deviations over seeds. The reporting follows
+recommendations for statistically sound evaluation of deep RL, which emphasize
+many seeds, interval estimates and the separation of training and evaluation
+data~\cite{henderson2018matters,agarwal2021precipice}.
+
+All numbers in Chapter~\ref{ch:results} are generated by scripts directly from the
+stored evaluation records and inserted into the text automatically, so that no
+value is transcribed by hand.

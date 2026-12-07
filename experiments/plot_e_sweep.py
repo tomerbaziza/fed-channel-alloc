@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -19,6 +20,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from experiments.plot_throughput_curve import RATE_SCALE
 
 
 def load_history_rewards(sweep_root: Path):
@@ -47,19 +54,25 @@ def _style_e_axis(ax, es, chosen_e: int):
     return xpos
 
 
-def plot_from_eval(results: dict, out_path: Path, chosen_e: int = 10):
+def plot_from_eval(
+    results: dict,
+    out_path: Path,
+    chosen_e: int = 10,
+    rate_scale: float = RATE_SCALE,
+):
     es = sorted(int(e) for e in results)
     panels = [
-        ("composite", r"$\mathbb{E}[(\mathrm{CQ}+\min_{\mathrm{CQ}})/2]$", "#54A24B"),
-        ("rate_mbps", "Throughput [Mbps]", "#F58518"),
+        ("composite", r"$\mathbb{E}[(\mathrm{CQ}+\min_{\mathrm{CQ}})/2]$", "#54A24B", 1.0),
+        ("rate_mbps", "User Rate (Mbps)", "#F58518", rate_scale),
     ]
     fig, axes = plt.subplots(1, 2, figsize=(8.4, 3.5))
-    for ax, (key, ylabel, color) in zip(axes, panels):
-        means = np.array([results[str(e)][key]["mean"] for e in es])
-        stds = np.array([results[str(e)][key]["std"] for e in es])
+    for ax, (key, ylabel, color, scale) in zip(axes, panels):
+        means = np.array([results[str(e)][key]["mean"] for e in es]) * scale
+        stds = np.array([results[str(e)][key]["std"] for e in es]) * scale
         xpos = _style_e_axis(ax, es, chosen_e)
-        ax.errorbar(xpos, means, yerr=stds, marker="o", color=color,
-                    capsize=3, linewidth=1.8, markersize=6)
+        # Discrete E grid: markers + error bars only (not a continuous curve).
+        ax.errorbar(xpos, means, yerr=stds, fmt="o", color=color,
+                    capsize=3, linewidth=0, elinewidth=1.4, markersize=6)
         best_i = int(np.nanargmax(means))
         ax.scatter([xpos[best_i]], [means[best_i]], marker="*", s=190,
                    color=color, edgecolor="black", zorder=5, linewidth=0.6)

@@ -1,0 +1,71 @@
+% !TEX program = xelatex
+% =============================================================================
+%  M.Sc. thesis -- English volume (bound on the left side).
+%  Order (regulation, mirrored for an English-language thesis):
+%    English cover (template 2) -> English signature page (template 4) ->
+%    English abstract (Roman numbers) -> table of contents and lists ->
+%    body (Arabic numbers) -> bibliography -> appendices.
+%  The Hebrew parts (TOC, abstract, signature page, cover) are produced by
+%  thesis_he.tex and bound from the right side (see build_thesis.py).
+% =============================================================================
+\documentclass[12pt,a4paper,twoside,openany]{report}
+\input{config}
+\input{preamble}
+\input{data/numbers}
+
+\begin{document}
+
+% ------------------------------------------------------------------ covers --
+\pagenumbering{gobble}
+\input{frontmatter/cover_en}
+\cleardoublepage
+\input{frontmatter/signature_en}
+\cleardoublepage
+
+% ------------------------------------------------------- front matter (i..) --
+\pagenumbering{roman}
+\setcounter{page}{1}
+\pagestyle{plain}
+\input{frontmatter/abstract_en}
+\cleardoublepage
+\begin{spacing}{1.5}
+\tableofcontents
+\cleardoublepage
+\listoffigures
+% The remaining lists follow on the same pages (no page break per list).
+\begingroup
+\let\clearpage\relax
+\let\cleardoublepage\relax
+\vspace{1.5\baselineskip}
+\listoftables
+\vspace{1.5\baselineskip}
+\listofalgorithms
+\vspace{1.5\baselineskip}
+\listofappendices
+\endgroup
+\end{spacing}
+\cleardoublepage
+
+% ------------------------------------------------------------ body (1..) ----
+\pagenumbering{arabic}
+\setcounter{page}{1}
+\input{chapters/ch1_introduction}
+\input{chapters/ch2_background}
+\input{chapters/ch3_literature}
+\input{chapters/ch4_system_model}
+\input{chapters/ch5_algorithm}
+\input{chapters/ch6_methodology}
+\input{chapters/ch7_results}
+\input{chapters/ch8_discussion}
+\input{chapters/ch9_conclusions}
+
+% --------------------------------------------------------- bibliography -----
+\cleardoublepage
+\printbibliography[heading=thesis]
+
+% ------------------------------------------------------------ appendices ----
+\cleardoublepage
+\appendix
+\input{appendices/appendices}
+
+\end{document}

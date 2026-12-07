@@ -1,0 +1,118 @@
+% =============================================================================
+%  Preamble of the English thesis volume (XeLaTeX).
+%  Implements the technical rules of the BGU thesis regulations:
+%    A4 paper; Times New Roman 12 pt; double spacing; double-sided layout;
+%    4 cm binding margin and >= 1.5 cm on the other sides; Roman page numbers
+%    for the abstract/front matter and Arabic numbers for the body; numbered and
+%    captioned figures/tables; table of contents to the second level plus
+%    separate lists of figures, tables, algorithms and appendices.
+% =============================================================================
+
+% ---------------------------------------------------------------- fonts ----
+\usepackage{amsmath,amssymb}
+\usepackage{fontspec}
+\usepackage{unicode-math}
+\setmainfont{Times New Roman}
+\setsansfont{Times New Roman}
+\setmonofont{Times New Roman}% no monospace face: paths are set in the body font
+\setmathfont{TeX Gyre Termes Math}
+
+% ------------------------------------------------------------- page setup ---
+% Binding side (inner) 4 cm; outer 2 cm; page number baseline 1.8 cm from the
+% bottom edge, so every printed element keeps >= 1.5 cm from the paper edge.
+\usepackage[a4paper,twoside,inner=4cm,outer=2cm,top=2.5cm,bottom=3cm,
+            footskip=1.2cm]{geometry}
+\usepackage{setspace}
+\doublespacing
+\setlength{\parindent}{1.5em}
+\setlength{\emergencystretch}{3em}
+
+% ------------------------------------------------------------- packages -----
+\usepackage{etoolbox}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc,shapes.geometric}
+\usepackage[font={normalsize,stretch=1.0},labelfont=bf,justification=justified,
+            singlelinecheck=true]{caption}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[normalem]{ulem}
+\usepackage{csquotes}
+\usepackage{tocloft}
+\usepackage[explicit]{titlesec}
+
+% Floats are typeset single-spaced (body text stays double-spaced).
+\AtBeginEnvironment{figure}{\singlespacing}
+\AtBeginEnvironment{table}{\singlespacing}
+\AtBeginEnvironment{algorithm}{\singlespacing}
+\algrenewcommand\alglinenumber[1]{\normalsize #1:}
+\renewcommand{\arraystretch}{1.25}
+\setlength{\tabcolsep}{5pt}
+\graphicspath{{figs/}}
+
+% ---------------------------------------------------------- headings -------
+% Compact chapter heading: no half-empty chapter-opening pages.
+\titleformat{\chapter}[display]
+  {\normalfont\bfseries\raggedright}{\Large\chaptertitlename\ \thechapter}{6pt}
+  {\LARGE #1}
+\titlespacing*{\chapter}{0pt}{0pt}{18pt}
+\titleformat{\section}{\normalfont\large\bfseries\raggedright}{\thesection}{0.8em}{#1}
+\titlespacing*{\section}{0pt}{12pt}{4pt}
+\titleformat{\subsection}{\normalfont\normalsize\bfseries\raggedright}{\thesubsection}{0.8em}{#1}
+
+% ---------------------------------------------------- contents and lists ----
+\setcounter{tocdepth}{2}
+\setcounter{secnumdepth}{2}
+\renewcommand{\cfttoctitlefont}{\normalfont\LARGE\bfseries}
+\renewcommand{\cftloftitlefont}{\normalfont\LARGE\bfseries}
+\renewcommand{\cftlottitlefont}{\normalfont\LARGE\bfseries}
+\setlength{\cftbeforetoctitleskip}{0pt}
+\setlength{\cftbeforeloftitleskip}{0pt}
+\setlength{\cftbeforelottitleskip}{0pt}
+\renewcommand{\cftchapleader}{\cftdotfill{\cftdotsep}}
+\setlength{\cftfignumwidth}{3em}
+\setlength{\cfttabnumwidth}{3em}
+% Extension "lapp": "loa" is already used by the algorithm package.
+\newlistof{appendices}{lapp}{List of Appendices}
+\renewcommand{\cftlapptitlefont}{\normalfont\LARGE\bfseries}
+\setlength{\cftbeforelapptitleskip}{0pt}
+% \thesisappendix{Title}{label}: appendix chapter, listed in TOC and in the
+% separate List of Appendices.
+\newcommand{\thesisappendix}[2]{%
+  \chapter{#1}\label{#2}%
+  \addcontentsline{lapp}{appendices}{\protect\numberline{\thechapter}#1}}
+\renewcommand{\listalgorithmname}{List of Algorithms}
+
+% ------------------------------------------------------------ bibliography -
+% Numbered in order of first citation (IEEE convention of the field). Entries
+% follow the regulation: surname first, article title in quotation marks,
+% journal name underlined, book title in italics, volume and pages.
+\usepackage[backend=biber,style=ieee,sorting=none,giveninits=true,
+            maxbibnames=99,doi=false,isbn=false,url=false,eprint=false,
+            dashed=false]{biblatex}
+\addbibresource{../refs.bib}
+\DeclareNameAlias{default}{family-given}
+\DeclareNameAlias{sortname}{family-given}
+\DeclareFieldFormat*{journaltitle}{\uline{#1}}
+\renewcommand*{\bibfont}{\normalfont\normalsize}
+\appto{\bibsetup}{\raggedright}
+\defbibheading{thesis}[Bibliography]{\chapter*{#1}\addcontentsline{toc}{chapter}{#1}\label{ch:bibliography}}
+
+% ------------------------------------------------------------- hyperref -----
+\usepackage{url}
+\urlstyle{same}
+\def\UrlBreaks{\do\/\do\_\do\.\do\-}
+\usepackage[hidelinks,bookmarksnumbered]{hyperref}
+\hypersetup{pdftitle={\ThesisTitle},pdfauthor={\StudentName}}
+\newcommand{\code}[1]{\path{#1}}
+
+% ------------------------------------------------------------- helpers -----
+\newcommand{\Ebb}{\mathbb{E}}
+\newcommand{\Kset}{\mathcal{K}}
+\newcommand{\Nset}{\mathcal{N}}
+\newcommand{\CQbar}{\overline{\mathrm{CQ}}}
+\newcommand{\minCQ}{\min_{\mathrm{CQ}}}

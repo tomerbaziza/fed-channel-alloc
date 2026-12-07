@@ -32,3 +32,8 @@ docs/*.log
 docs/*.out
 docs/*.toc
 docs/_pg*.png
+
+# Thesis build directory (regenerate with docs/thesis/build_thesis.py)
+docs/thesis/build/
+docs/paper_submission.bbl
+docs/paper_submission.blg

@@ -1,0 +1,278 @@
+% =============================================================================
+\chapter{Results}
+\label{ch:results}
+% Regulation item 6: results of the quantitative study with their reliability.
+% All numbers are generated from the stored evaluation records
+% (experiments/thesis_stats.py).
+% =============================================================================
+
+This chapter reports the measured results. It first validates the centralized
+benchmark, then describes the training behavior of the federated methods and the
+choice of the number of local steps, and finally compares all methods on the
+evaluation games, in aggregate, per network count and on secondary metrics. The
+chapter ends with the outcome of the hypothesis tests. The results are interpreted
+in Chapter~\ref{ch:discussion}.
+
+\section{Validation of the Centralized Benchmark}
+\label{sec:res-validation}
+
+A comparison with a centralized benchmark is meaningful only if the benchmark is a
+faithful implementation of the state of the art. The CTDE benchmark of this thesis
+is a PyTorch reimplementation of CARLTON, so it was validated in two ways
+(Table~\ref{tab:res-validation}). First, it was trained with the same \NumSeeds{}
+seeds as the original TensorFlow implementation of CARLTON. The accumulated
+training reward over the last 20 episodes is \TrainRewardCTDE{}~$\pm$~\TrainRewardStdCTDE{}
+for the reimplementation and \TrainRewardTF{}~$\pm$~\TrainRewardStdTF{} for the
+original, and the inference rewards are \InfRewardCTDE{} and \InfRewardTF{},
+respectively; the differences are well within one standard deviation across
+seeds. Second, a replica with the exact published CARLTON settings
+(\ReplicaSeeds{} seeds) reached an all-sample composite channel quality of
+\ReplicaCompAll{} (in-sample \ReplicaCompIn{}, out-of-sample \ReplicaCompOut{}),
+compared with \CompAllCTDE{} (in-sample \CompInCTDE{}, out-of-sample
+\CompOutCTDE{}) for the benchmark used in the comparison, and both agree with the
+in-sample channel quality of about 0.98 that CARLTON reports~\cite{cohen2024carlton}.
+The benchmark can therefore be regarded as a faithful representative of the
+centralized state of the art.
+
+\begin{table}[!htb]
+\centering
+\caption[Validation of the centralized benchmark]{Validation of the CTDE
+benchmark against the original CARLTON implementation. Training reward: mean over
+the last 20 episodes; inference reward: mean over 100 frozen episodes (accumulated
+reward with $\rho=0.7$; mean $\pm$ standard deviation over seeds).}
+\label{tab:res-validation}
+\input{tables/baseline_validation.tex}
+\end{table}
+
+\section{Training Dynamics}
+\label{sec:res-training}
+
+Figure~\ref{fig:res-training} shows the learning curves of the \NumSeeds{} training
+runs of each method. The left panel shows the accumulated training reward of the
+two federated methods. Both start near 78, rise steadily during the first half of
+training while exploration decays, and settle at \TrainRewardFA{} (\FASCIAFA{}) and
+\TrainRewardFP{} (\FASCIAFP{}) in the last 20 rounds, close to the maximum of 88
+that is attainable when every network keeps a satisfactory channel for the whole
+episode. The CTDE benchmark is not shown in this panel because its reward includes
+the social-welfare term ($\rho=0.7$) and is on a different scale; its value
+(\TrainRewardCTDE{}) is not comparable with the federated rewards. The right panel
+compares the number of channel changes per network, which is comparable across
+methods: all three start at about 14 changes per episode, when exploration is
+high, and drop to \CCLastCTDE{} (CTDE), \CCLastFA{} (\FASCIAFA{}) and \CCLastFP{}
+(\FASCIAFP{}) at the end of training. The sharp change around round 500 coincides
+with the end of the exploration schedule. The federated agents thus learn the
+spectrum-mobility trade-off as well as the centralized agents do.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{fig_training_curves.png}
+\caption[Training curves over 30 seeds]{Training curves over \NumSeeds{} seeds
+(mean $\pm$ standard deviation, moving average over 21 rounds). Left: accumulated
+training reward of the federated methods; the dashed line is the maximum
+attainable reward. Right: channel changes per network and episode for all
+learning methods.}
+\label{fig:res-training}
+\end{figure}
+
+The physical effect of learning is visible in the user rate.
+Figure~\ref{fig:res-throughput} reports the Shannon rate obtained by the global
+model at successive training checkpoints, evaluated on a common set of in-sample
+scenarios. Both federated methods improve rapidly in the first hundred rounds. At
+the end of training, the rate is \RateFinalFA{}~$\pm$~\RateFinalStdFA{}~Mbps for
+\FASCIAFA{} and \RateFinalFP{}~$\pm$~\RateFinalStdFP{}~Mbps for \FASCIAFP{} (mean
+$\pm$ standard deviation over \ThroughputSeeds{} seeds, $B=2$~MHz). The curves are
+noisy because each checkpoint is evaluated on only twelve scenarios, and \FedAvg{}
+levels off after about 200 rounds whereas \FedProx{} continues to improve slowly
+until the end of training. With only three seeds, this difference should be read
+as a tendency rather than as an established effect.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{fig_throughput_raw.png}
+\caption[User rate during federated training]{User rate of the federated models
+during training, evaluated at checkpoints on a common set of in-sample scenarios
+($B=2$~MHz). Left: absolute rate. Right: rate normalized by its final value.
+Mean $\pm$ standard deviation over \ThroughputSeeds{} seeds.}
+\label{fig:res-throughput}
+\end{figure}
+
+\section{Effect of the Number of Local Steps}
+\label{sec:res-esweep}
+
+The number of local steps $E$ controls the balance between local progress and
+model drift. Figure~\ref{fig:res-esweep} evaluates \FASCIAFP{} ($\mu=0.01$) for
+$E$ between 1 and 300, with \EsweepSeeds{} seeds per value; the numerical values
+are listed in Table~\ref{tab:app-esweep}. The composite channel quality is high
+and nearly flat for $5\leq E\leq60$, with its maximum of \EsweepBestComp{} at
+$E=\EsweepBestCompE{}$ and \EsweepCompTen{} at $E=10$. It is lower at the
+extremes: \EsweepCompOne{} at $E=1$ and \EsweepCompThreeHundred{} at $E=300$, the
+lowest value of the sweep. The user rate shows the same shape with more noise; it
+is highest at $E=\EsweepBestRateE{}$ (\EsweepBestRate{}~Mbps), is
+\EsweepRateTen{}~Mbps at $E=10$, and drops to \EsweepRateThreeHundred{}~Mbps at
+$E=300$. Very few local steps waste the information in the local memories,
+whereas very many let the local models drift apart before they are averaged.
+$E=10$ lies in the flat high-performance region on both measures and was used for
+all other experiments.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=\textwidth]{fig_e_sweep_raw.png}
+\caption[Sensitivity to the number of local steps]{Sensitivity of \FASCIAFP{}
+($\mu=0.01$) to the number of local steps $E$ (mean $\pm$ standard deviation over
+\EsweepSeeds{} seeds, 30 in-sample games each). Left: composite channel quality.
+Right: user rate ($B=2$~MHz). Stars mark the best value; the dashed line marks the
+selected $E=10$.}
+\label{fig:res-esweep}
+\end{figure}
+
+\section{In-Sample and Out-of-Sample Channel Quality}
+\label{sec:res-main}
+
+Figure~\ref{fig:res-bars} and Table~\ref{tab:res-summary} summarize the composite
+channel quality of all methods over the \NumGames{} evaluation games, separately
+for the training regime ($N\leq7$) and for the unseen regime ($N>7$).
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_bars_raw.png}
+\caption[Composite channel quality in and out of sample]{Composite channel
+quality $\Ebb[(\CQbar+\minCQ)/2]$ in the training regime ($N\leq7$) and in the
+unseen regime ($N>7$). Bars show the measured means over the evaluation games.}
+\label{fig:res-bars}
+\end{figure}
+
+\begin{table}[!htb]
+\centering
+\caption[Composite channel quality by method]{Composite channel quality (mean
+$\pm$ half-width of the 95\% CI over games).}
+\label{tab:res-summary}
+\input{tables/method_summary.tex}
+\end{table}
+
+In the training regime, the three learning methods are practically equal:
+\CompInCTDE{} for CTDE, \CompInFA{} for \FASCIAFA{} and \CompInFP{} for
+\FASCIAFP{}. JAR reaches \CompInJAR{} and RA \CompInRA{}. For unseen densities all
+methods degrade, because more networks compete for the same ten channels. CTDE
+reaches \CompOutCTDE{}, \FASCIAFP{} \CompOutFP{} and \FASCIAFA{} \CompOutFA{},
+while JAR falls to \CompOutJAR{} and RA to \CompOutRA{}. The degradation of the
+learning methods from the training regime to the unseen regime is about 0.13, much
+smaller than that of JAR (about 0.32).
+
+Because the games are paired, the differences between methods can be estimated
+much more precisely than the confidence intervals of the individual means suggest.
+Table~\ref{tab:res-paired} lists the paired differences. In the training regime the
+difference from CTDE is \DiffInFA{} for \FASCIAFA{} (95\% CI
+[\DiffInFAlo{}, \DiffInFAhi{}]) and \DiffInFP{} for \FASCIAFP{}
+([\DiffInFPlo{}, \DiffInFPhi{}]); both intervals contain zero and lie within
+$\pm0.02$. For unseen densities, \FASCIAFP{} remains statistically
+indistinguishable from CTDE, with a difference of \DiffOutFP{}
+([\DiffOutFPlo{}, \DiffOutFPhi{}]), whereas \FASCIAFA{} falls \DiffOutFA{} behind
+([\DiffOutFAlo{}, \DiffOutFAhi{}]); its interval still contains zero but extends
+beyond $-0.02$. The direct comparison of the two federated variants shows that
+proximal regularization costs a little in the training regime (\DiffInFPFA{},
+[\DiffInFPFAlo{}, \DiffInFPFAhi{}]) and gains out of sample (\DiffOutFPFA{},
+[\DiffOutFPFAlo{}, \DiffOutFPFAhi{}]); neither interval excludes zero. Finally,
+\FASCIAFP{} outperforms JAR by \DiffInFPJAR{} in the training regime and by
+\DiffOutFPJAR{} for unseen densities, with intervals far from zero.
+
+\begin{table}[!htb]
+\centering
+\caption[Paired differences in composite channel quality]{Paired differences in
+composite channel quality between methods (mean and 95\% CI over paired games).}
+\label{tab:res-paired}
+\input{tables/paired_differences.tex}
+\end{table}
+
+\section{Performance as a Function of Network Density}
+\label{sec:res-density}
+
+Aggregates over many network counts could hide a systematic weakness at some
+densities. Figure~\ref{fig:res-byn} therefore shows the composite channel quality
+for every $N$, and Figure~\ref{fig:res-paired} shows the paired differences of the
+federated methods from CTDE for every $N$; the numerical values are listed in
+Appendix~\ref{app:additional}.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_by_n_raw.png}
+\caption[Composite channel quality versus number of networks]{Composite channel
+quality versus the number of networks (mean $\pm$ standard error over 30 games).
+The dashed line separates the training densities ($N\leq7$) from unseen
+densities.}
+\label{fig:res-byn}
+\end{figure}
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.92\textwidth]{fig_paired_diff.png}
+\caption[Paired differences from CTDE per network count]{Paired difference in
+composite channel quality between each federated method and CTDE, per number of
+networks (mean and 95\% CI over 30 paired games).}
+\label{fig:res-paired}
+\end{figure}
+
+Up to $N=5$ all learning methods achieve nearly perfect channel quality, and JAR is
+close to them for $N\leq4$; the problem is easy when there are many more channels
+than networks. From $N=6$ on, the quality of all methods generally decreases with
+density, and the gap between the learning methods and the heuristics widens. At
+$N=15$, the densest configuration, CTDE reaches \NFifteenCTDE{}, \FASCIAFA{}
+\NFifteenFA{} and \FASCIAFP{} \NFifteenFP{}, while JAR reaches \NFifteenJAR{} and
+RA \NFifteenRA{}.
+
+The per-density differences in Figure~\ref{fig:res-paired} fluctuate around zero
+for both federated methods, and their confidence intervals widen with density
+because outcomes become more variable when the channels are crowded. In the unseen
+regime, the mean of \FASCIAFP{} is at or above that of CTDE for \NumOutNWhereFPAhead{}
+of the \NumOutN{} network counts; at $N=15$ its advantage is \NFifteenDiffFP{}
+(95\% CI [\NFifteenDiffFPlo{}, \NFifteenDiffFPhi{}]), which is not significant.
+The only network count at which the interval of \FASCIAFP{} excludes zero is
+$N=\NSigFPList{}$, where \FASCIAFP{} is slightly behind CTDE; with 14 intervals
+examined, one exclusion at the 95\% level is consistent with chance and does not
+indicate a systematic weakness. \FASCIAFA{} is more often below CTDE in the unseen
+regime, in agreement with its aggregate out-of-sample result.
+
+\section{Convergence, Spectrum Mobility and Weighted Score}
+\label{sec:res-secondary}
+
+Table~\ref{tab:res-secondary} reports the secondary metrics, averaged over all
+\NumGames{} games. The three learning methods are again very close. Their average
+channel quality is about 0.965 and their minimum channel quality about 0.84--0.85,
+compared with \CQminJAR{} for JAR and \CQminRA{} for RA: learned coordination is
+especially valuable for the worst-served network. The federated methods change
+channel slightly less often than CTDE (\ANCCFA{} and \ANCCFP{} changes per network
+and game, versus \ANCCCTDE{}), and their convergence-time scores are \CTSFA{} and
+\CTSFP{}, versus \CTSCTDE{} for CTDE. JAR and RA converge faster (CTS \CTSJAR{} and
+\CTSRA{}) only because they hardly move: RA never changes channel and JAR moves
+only to adjacent channels. The weighted score, which combines quality, mobility,
+convergence and spectrum efficiency, is \WSCTDE{} for CTDE, \WSFA{} for
+\FASCIAFA{} and \WSFP{} for \FASCIAFP{}, against \WSJAR{} for JAR and \WSRA{} for
+RA.
+
+\begin{table}[!htb]
+\centering
+\caption[Secondary metrics]{Secondary metrics averaged over all evaluation games:
+average and minimum channel quality, average number of channel changes and its
+score, convergence-time score, spectrum-efficiency score and weighted score.}
+\label{tab:res-secondary}
+\input{tables/secondary_metrics.tex}
+\end{table}
+
+\section{Summary of the Hypothesis Tests}
+\label{sec:res-hypotheses}
+
+Table~\ref{tab:res-hypotheses} applies the criteria fixed in
+Section~\ref{sec:method-statistics} to the measured paired differences. H1
+(equivalence in the training regime) is supported for both federated variants. H2
+(equivalence for unseen densities) is supported for \FASCIAFP{} but not for
+\FASCIAFA{}, whose confidence interval extends below $-0.02$. H3 (proximal
+regularization improves generalization) is consistent in direction but not
+significant at the 95\% level. H4 (learned coordination outperforms JAR, with a
+larger margin for unseen densities) is supported.
+
+\begin{table}[!htb]
+\centering
+\caption[Outcome of the hypothesis tests]{Outcome of the hypothesis tests
+(criteria of Section~\ref{sec:method-statistics}; $\delta=0.02$).}
+\label{tab:res-hypotheses}
+\input{tables/hypotheses.tex}
+\end{table}

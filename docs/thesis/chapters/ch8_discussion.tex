@@ -1,0 +1,183 @@
+% =============================================================================
+\chapter{Discussion, Reliability and Threats to Validity}
+\label{ch:discussion}
+% Regulation items 6 (reliability and possible errors) and 7 (precise
+% conclusions; comparison of the findings with the theoretical basis).
+% =============================================================================
+
+\section{Interpretation of the Main Findings}
+\label{sec:disc-interpretation}
+
+\emph{Federation can replace experience pooling on the training densities (RQ1).}
+On the network densities seen during training, both federated variants reach the
+channel quality of the centralized benchmark: the paired differences are a few
+thousandths and their confidence intervals lie within $\pm0.02$. The centralized
+learner sees the pooled experience of all networks and trains a single model on
+it; the federated learners each see only their own experience. That the two reach
+the same quality indicates that, for this problem, the information that pooling
+provides to the learner can be recovered by averaging locally trained models. A
+plausible mechanism is the homogeneity of the task: all managers solve the same
+decision problem from the same kind of observation, so a single shared policy is
+appropriate for all of them, and parameter averaging is an effective way to build
+it from local data.
+
+\emph{Proximal regularization matters for generalization (RQ2, RQ3).} For unseen
+densities, \FASCIAFP{} stays statistically indistinguishable from the benchmark,
+while \FASCIAFA{} falls about 0.012 behind on average and its interval extends
+beyond the equivalence margin. The direct comparison of the two variants points in
+the same direction (+0.010 out of sample), although it is not significant on its
+own. The interpretation is consistent with the role of the proximal term: it keeps
+each local model close to the consensus, so the aggregated model reflects what is
+common across neighborhoods rather than the peculiarities of the neighborhoods in
+the last round. A policy built on common structure is more likely to transfer to
+denser configurations. In the training regime, the same regularization costs a
+little (about 0.004), which is the expected price of restraining local adaptation.
+
+\emph{Intermediate local phases are best (RQ3).} The sensitivity study shows a
+broad plateau of high channel quality for $5\leq E\leq60$ and a clear degradation
+at $E=300$. Too few local steps leave the information in the persistent memories
+unused, and too many let the models drift apart. The plateau is good news for
+practice, because performance is not sensitive to the exact choice of $E$ within
+it.
+
+\emph{Learning pays most where coordination is hard (RQ4).} The learned policies
+beat the jamming-avoidance heuristic by about 0.04 in the training regime and by
+about 0.23 for unseen densities, and the advantage is largest for the
+worst-served network. With few networks and many channels, almost any reasonable
+rule finds a free channel; with many networks, finding an allocation that serves
+everyone requires anticipating how neighbors will react, which is what the learned
+value function encodes.
+
+\emph{Cooperation without a social reward.} The federated agents use only their
+personal reward ($\rho=1$), whereas the centralized benchmark adds a social-welfare
+term ($\rho=0.7$). Nevertheless, the federated agents achieve the same minimum
+channel quality as the benchmark, i.e., they do not sacrifice weak networks. In
+\FASCIA{}, cooperation is induced implicitly: all agents apply the same averaged
+policy, and a policy that is good for the population is the fixed point of the
+averaging process. This finding is relevant beyond the present problem, because a
+social reward requires agents to exchange observations, which a privacy-motivated
+design wants to avoid.
+
+\emph{Federation is about locality, not bandwidth.} The uplink of a federated client
+is about 58 times larger than the raw transitions that a CTDE manager uploads in a
+round. The benefit of federation in this setting is therefore not a reduction of
+traffic, but a change in what leaves the network: a fixed-size model update instead
+of measurements and decisions of specific users. If uplink capacity is a binding
+constraint, quantization or less frequent aggregation would be required.
+
+\section{Comparison with the Theoretical Basis}
+\label{sec:disc-theory}
+
+The findings can be compared with the theory summarized in
+Chapter~\ref{ch:background}. The analysis of FedAvg and FedProx predicts that client
+drift grows with the number of local steps and with the heterogeneity of the local
+objectives, and that a proximal term reduces it~\cite{li2020fedprox,
+karimireddy2020scaffold,li2020convergence}. The measured behavior agrees with both
+predictions: performance falls when $E$ becomes very large, and the proximal variant
+generalizes better than the unregularized one. The agreement is qualitative.
+The theory assumes fixed local data distributions and bounded gradient
+dissimilarity, whereas here the local data are generated by coupled learning agents,
+so the theoretical guarantees do not apply directly; the experiments show that the
+qualitative mechanisms carry over. The degradation at $E=300$ despite $\mu=0.01$
+also shows that a small proximal coefficient limits drift but does not eliminate it.
+
+DeepMellow was designed to remove the target network in single-agent
+learning~\cite{kim2019deepmellow}. In this thesis the property is used for a
+different purpose --- to make the complete learning state of a client a single
+parameter vector --- and the stable learning curves of all \NumSeeds{} federated
+seeds indicate that the target-free learner remains stable under federated
+averaging and multi-agent non-stationarity.
+
+Finally, CARLTON reported in-sample channel quality within about 2--2.5\% of a
+centralized graph-coloring bound~\cite{cohen2024carlton}. Since the federated
+methods are statistically equivalent to the CARLTON benchmark in the training
+regime, they inherit this relation, although the bound was not recomputed on the
+evaluation games of this thesis.
+
+\section{Reliability of the Results}
+\label{sec:disc-reliability}
+
+Several measures support the reliability of the reported results.
+(i) \emph{Replication across seeds.} Every learning method was trained
+\NumSeeds{} times with independent seeds, and every evaluation network count covers
+all 30 trained models, so the results do not depend on a fortunate training run.
+(ii) \emph{Paired design and interval estimates.} All methods were evaluated on the
+same \NumGames{} games, and all comparisons are reported with paired 95\% confidence
+intervals rather than point estimates~\cite{agarwal2021precipice}.
+(iii) \emph{Validated benchmark.} The centralized benchmark reproduces the training
+reward of the original CARLTON implementation and the channel quality of a
+paper-faithful replica (Section~\ref{sec:res-validation}). (iv) \emph{Consistency
+checks.} The statistics are recomputed from the per-game records and checked against
+the stored summaries, the order of the paired records is verified automatically,
+and the numbers in the text are generated by scripts rather than copied by hand.
+(v) \emph{Reproducibility.} The code, the configurations and the scripts that
+regenerate every figure and table are available (Appendix~\ref{app:repro}).
+
+The precision of the main comparison is adequate for the questions asked: the
+half-widths of the paired intervals are about 0.006 in the training regime and
+about 0.013--0.015 for unseen densities, small compared with the effects of
+interest. Two auxiliary studies are less precise. The throughput curves and the
+sensitivity study over $E$ use three seeds per configuration, so the differences
+between neighboring values of $E$, and the late-training difference between the
+throughput of \FedAvg{} and \FedProx{}, are within the seed-to-seed variability
+and should be read as tendencies.
+
+\section{Threats to Validity and Possible Sources of Error}
+\label{sec:disc-validity}
+
+\paragraph{Internal validity.} The two federated methods and the benchmark differ in
+more than the training architecture: following the respective designs, the
+benchmark uses the social reward ($\rho=0.7$), a larger replay memory and a
+learning-rate and temperature schedule. The comparison is therefore between
+complete schemes, each in its intended configuration, and it does not isolate the
+effect of each factor. The operating point $E=10$, $\mu=0.01$ was selected from
+preliminary sweeps on training scenarios, and the sensitivity study uses evaluation
+games other than those of the main comparison, so the federated configuration was
+tuned on the training distribution while the benchmark uses the published CARLTON
+settings. A mild selection effect in favor of the federated methods in the training
+regime therefore cannot be excluded; the broad plateau in the $E$ study suggests
+that its magnitude is small. Implementation errors are a further risk in any software study; they are
+mitigated by the validation of the benchmark, by the sanity tests of the federated
+loop and by the consistency checks described above.
+
+\paragraph{Construct validity.} The composite channel quality measures how many
+users of each network meet the QoS threshold at the end of a game, with emphasis on
+the worst network; it does not measure traffic, latency or the quality during the
+transient phase. The latter is partly captured by the convergence-time and mobility
+metrics. The user rate is computed with the per-channel bandwidth of the model,
+$B=2$~MHz.
+
+\paragraph{Fidelity of the physical model.} The simulator inherits the link budget
+of the CARLTON reference implementation. Small-scale fading and shadowing are not
+activated, so propagation is deterministic given the geometry, and the useful signal
+of a network is represented by its weakest internal link. These simplifications are
+shared by all methods and do not favour any of them, but they mean that absolute
+SINR and rate values are quantities of the model rather than calibrated predictions
+for a specific radio system. Random fading would add noise to the observations and
+could affect learned policies differently from heuristics; this is an open question.
+
+\paragraph{External validity.} The results hold for the simulated range of 2 to 15
+networks, 10 channels and up to 15 users per network, with static deployments within
+a scenario, synchronous rounds and reliable links between the clients and the server.
+In the implementation, a federated client is bound to a network index, and the
+geometry of its environment is resampled in every round; a deployed system would
+consist of physical networks with slowly changing environments, persistent
+identities and possibly intermittent participation. These differences could change
+the degree of heterogeneity between clients in either direction.
+
+\paragraph{Statistical conclusion validity.} The per-network-count analysis examines
+14 intervals per comparison. One exclusion of zero (at $N=7$) is therefore expected by
+chance and is not interpreted as an effect. The hypothesis tests were specified
+before the analysis, with a single equivalence margin for H1 and H2.
+
+\section{Limitations}
+\label{sec:disc-limitations}
+
+The study has the following limitations. It is a simulation study and has not been
+validated on radio hardware. Keeping experience local is not a formal privacy
+guarantee; neither secure aggregation nor differential privacy was applied. The
+federated scheme increases the uplink traffic relative to CTDE in this problem. Only
+\FedAvg{} and \FedProx{} were evaluated; drift-correcting methods such as SCAFFOLD,
+partial participation, stragglers and unreliable links were not studied. Finally,
+the comparison with other learning schemes from the literature relies on the
+published CARLTON evaluation rather than on new runs.

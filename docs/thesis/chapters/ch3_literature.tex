@@ -1,0 +1,270 @@
+% =============================================================================
+\chapter{Literature Review and Critical Comparison}
+\label{ch:literature}
+% Regulation items 2 (comprehensive review) and 3 (critical comparison:
+% relevance, relative value, common and different aspects).
+% =============================================================================
+
+\section{Scope of the Review}
+\label{sec:lit-scope}
+
+The review covers five bodies of work that intersect in this thesis: learning
+methods for distributed spectrum access based on bandits and on game theory;
+deep and multi-agent reinforcement learning for spectrum access and channel
+allocation; the CARLTON framework, which defines the problem setting and the
+centralized benchmark; federated learning and federated reinforcement learning
+in wireless networks; and the emerging literature on agentic AI for networks.
+Works were selected because they address distributed decision making over shared
+spectrum, because they introduce the learning mechanisms that \FASCIA{} combines,
+or because they represent the closest alternatives to it. For each body of work
+the review identifies what it contributes to the present problem and where it
+falls short; Section~\ref{sec:lit-comparison} then compares the closest works
+side by side.
+
+\section{Bandit and Restless-Bandit Approaches to Spectrum Access}
+\label{sec:lit-bandits}
+
+A large body of work models opportunistic spectrum access as a multi-armed
+bandit (MAB): each channel is an arm with an unknown reward distribution, and a
+user learns which channels to access while balancing exploration and
+exploitation. Liu and Zhao studied multi-user dynamic spectrum access with
+unknown channel models and imperfect sensing as a cooperative
+game~\cite{liu2012cooperative}. When channel states evolve as Markov chains
+independently of the user's actions, the problem becomes a restless bandit;
+Tekin and Liu~\cite{tekin2012online} and Liu, Liu and
+Zhao~\cite{liu2013learning} derived online learning policies with logarithmic
+regret for rested and restless bandits with unknown dynamics. Gafni and Cohen
+proposed adaptive arm-sequencing rules for restless bandits~\cite{gafni2020learning},
+and Gafni, Yemini and Cohen extended the analysis to bandits driven by an
+exogenous global Markov process~\cite{gafni2022learning}.
+
+The multi-player extensions are closer to the present problem because several
+users compete for the same channels. Nayyar, Kalathil and Jain gave
+regret-optimal decentralized learning for multiplayer bandits~\cite{nayyar2016regret};
+Avner and Mannor addressed multi-user channel access without explicit
+coordination~\cite{avner2016multi}; Bistritz and Leshem proposed the
+``game of thrones'' algorithm, which reaches an optimal assignment with
+distributed learning~\cite{bistritz2018distributed}; and Wang et al.\ formulated
+channel allocation in IoT networks over unlicensed bandwidth as a contextual
+multi-player bandit game~\cite{wang2021decentralized}.
+
+\emph{Assessment.} Bandit methods offer what deep RL methods typically lack:
+performance guarantees in the form of regret bounds, and modest computation.
+Their relevance to this thesis is that they establish distributed learning of
+channel quality as a principled problem. Their limitation, for the present
+setting, is the model: interference is usually captured as collisions between
+users that choose the same arm, and the reward of an arm does not depend in a
+graded way on the channels occupied by spatially distributed neighbors. Under
+ICI between partially overlapping channels, the reward of a channel is a
+weighted function of the whole configuration, which does not fit the
+independent-arm abstraction.
+
+\section{Game-Theoretic and Matching-Based Distributed Access}
+\label{sec:lit-games}
+
+A second line of work designs distributed access mechanisms whose equilibria
+have desirable properties. Leshem, Zehavi and Yaffe used opportunistic carrier
+sensing to obtain a stable matching between users and channels in cognitive radio
+systems~\cite{leshem2012multichannel}. Gafni and Cohen developed distributed
+learning over Markovian fading channels that converges to stable spectrum
+access~\cite{gafni2022distributed}. For random access, Cohen, Leshem and Zehavi
+analyzed game-theoretic aspects of multichannel ALOHA~\cite{cohen2013game}, and
+Cohen and Leshem proposed distributed game-theoretic optimization and management
+of multichannel ALOHA networks~\cite{cohen2016distributed}. Cohen, Nedi\'{c} and
+Srikant studied distributed learning for spectrum sharing in spatial random
+access networks~\cite{cohen2017distributed}; this work is also the source of the
+Random Agent baseline used in the evaluation. Malachi and Cohen combined queue
+and channel state in a multichannel ALOHA algorithm~\cite{malachi2020queue}.
+
+\emph{Assessment.} These works contribute two ideas that are directly relevant:
+that good allocations can be reached without a central controller, and that
+stability (few changes once a good configuration is found) is an explicit design
+goal. The same goal appears in \FASCIA{} as the stability bonus of the reward.
+Their limitation here is again the structure of the interaction: the analysis
+relies on collision or contention models, and the equilibrium properties are
+established for those models rather than for weighted ICI coupling in a
+geometric deployment.
+
+\section{Deep and Multi-Agent Reinforcement Learning for Spectrum Access}
+\label{sec:lit-drl}
+
+Deep reinforcement learning removes the need for an analytical model of the
+environment. Naparstek and Cohen introduced deep multi-user reinforcement
+learning for dynamic spectrum access, in which users learn access policies with a
+recurrent deep Q-network trained centrally and executed
+distributedly~\cite{naparstek2017deep,naparstek2018deep}; this approach, referred
+to as QDSA, is one of the reference points in the comparison below. Bokobza,
+Dabora and Cohen extended deep RL to joint sensing and channel access in
+cognitive networks~\cite{bokobza2023deep}. Kaur et al.\ proposed a deep recurrent
+RL scheme for distributed spectrum access with imperfect feedback
+(IDSA)~\cite{kaur2023deep}. For 6G in-X subnetworks, Adeogun and Berardinelli
+studied multi-agent resource allocation with limited sensing
+information~\cite{adeogun2022multi} and distributed channel allocation with
+multi-agent double deep Q-learning (MADDQN-DCA)~\cite{adeogun2023distributed},
+and Du et al.\ developed multi-agent RL for dynamic resource management in the
+same setting (MARL-RM)~\cite{du2022multi}.
+
+\emph{Assessment.} These works demonstrate that learned policies can outperform
+hand-designed heuristics and can operate with limited sensing, which is the
+premise of this thesis. Two limitations recur. First, most of them assume
+orthogonal channels, so interference between partially overlapping channels is
+not represented. Second, when the policies are trained jointly, training is
+centralized or relies on pooled experience; when they are trained independently,
+the non-stationarity caused by learning neighbors is left
+unaddressed~\cite{foerster2017stabilising}. None of them targets the
+combination of interference coupling and local retention of experience.
+
+\section{CARLTON: SINR-Aware CTDE under Inter-Carrier Interference}
+\label{sec:lit-carlton}
+
+CARLTON (Channel Allocation RL To Overlapped Networks) is the work that defines
+the problem setting of this thesis~\cite{cohen2024carlton}. It considers
+networks that share a band of partially overlapping channels, models
+propagation with the Egli model and inter-carrier interference with a spectral
+attenuation profile, and lets each network manager observe a quality vector
+built from binary SINR reports of its users. Each manager is an agent with a
+DeepMellow value network; the reward combines a personal term, based on the
+quality of the selected channel and a stability bonus, with a social-welfare term
+computed from the qualities of neighboring networks within a distance threshold.
+Training follows CTDE: the transitions of all agents are collected in a global
+replay memory of size $10^{5}$ and a central learner performs the gradient
+updates, while execution is distributed and message-free.
+
+CARLTON was compared with a centralized graph-coloring allocator extended to
+overlapping channels, with the Jamming Avoidance Response (JAR) heuristic, with a
+Random Agent (RA) and with other learning schemes, and reached in-sample
+channel quality within about 2--2.5\% of the centralized graph-coloring bound.
+It also introduced a post-processing threshold $\varphi$ that suppresses a
+channel switch unless it improves quality by a minimum amount, trading channel
+quality for faster convergence.
+
+\emph{Assessment.} CARLTON is the most relevant prior work: it already contains
+ICI awareness, spectrum-mobility awareness and distributed execution. Its
+training, however, requires the raw experience of every network to be transferred
+to the central learner. The present thesis keeps CARLTON's physical model,
+observation, value learner and evaluation protocol, so that the comparison
+isolates a single change: the replacement of centralized experience pooling by
+federated model aggregation with persistent local memories. The CARLTON CTDE
+scheme is therefore used as the centralized benchmark, and its implementation is
+validated against the original code (Section~\ref{sec:res-validation}).
+
+\section{Federated Learning for Wireless and Edge Intelligence}
+\label{sec:lit-fl}
+
+Federated averaging~\cite{mcmahan2017fedavg} and its analysis under heterogeneous
+data~\cite{kairouz2021advances,zhao2018federated,li2020convergence} established
+FL as the standard approach for training on distributed data. \FedProx{}
+regularizes local updates toward the global model~\cite{li2020fedprox}, and
+SCAFFOLD corrects client drift with control variates~\cite{karimireddy2020scaffold};
+communication-efficient variants reduce the size of each update~\cite{konecny2016communication}.
+In wireless networks, FL has been motivated as a way to exploit distributed data
+while limiting communication and data exposure~\cite{niknam2020federated}, surveyed
+for mobile edge networks~\cite{lim2020federated}, analyzed jointly with the
+wireless links that carry the updates~\cite{chen2021joint}, and placed within the
+broader vision of network intelligence at the edge~\cite{park2019wireless}.
+
+\emph{Assessment.} This literature provides the aggregation mechanisms used by
+\FASCIA{} and the theory of client drift that motivates the proximal term. It
+treats the network mostly as the \emph{carrier} of learning, with clients that
+hold fixed, though heterogeneous, datasets. In the present problem, the clients'
+data are produced by the learning agents themselves, in a shared environment, so
+the results on non-IID data apply only partially and must be examined
+empirically.
+
+\section{Federated Reinforcement Learning for Resource Allocation}
+\label{sec:lit-frl}
+
+Federated reinforcement learning was proposed to let agents that interact with
+their own environments share knowledge without sharing
+transitions~\cite{zhuo2019federated,qi2021federated}. In wireless resource
+allocation, Xu, Zhou and Li applied FRL to resource allocation in V2X networks
+(FRL-V2X)~\cite{xu2024federated}, and Noman et al.\ proposed a federated deep
+RL scheme for energy-efficient resource allocation in D2D-assisted 6G networks
+(FeDRL-D2D)~\cite{noman2024fedrl}. Both keep experience local and aggregate
+models, which is the core principle that \FASCIA{} also follows.
+
+\emph{Assessment.} These works show that federation is feasible for radio
+resource management, and they are the closest methodological relatives of
+\FASCIA{}. They do not, however, model ICI between partially overlapping
+channels or penalize unnecessary spectrum mobility, and the interaction between
+the clients' environments is weaker than in channel selection, where the action
+of one agent directly changes the observation and reward of its neighbors.
+
+\section{Agentic AI for Wireless Networks}
+\label{sec:lit-agentic}
+
+Agentic AI has recently been proposed as an architecture for autonomous network
+operation: AgentRAN describes agents that control open 6G radio access networks
+in a closed loop~\cite{elkael2025agentran}; Ameur et al.\ survey architectures,
+protocols and standardization for agentic AI in 5G/6G, with emphasis on
+agents built on large language models~\cite{ameur2026llm}; and Cai et al.\ lay
+out the fundamentals, approaches and applications of federated agentic AI in
+wireless networks~\cite{cai2026federated}. These works frame the motivation of
+this thesis --- autonomous agents that learn collectively without centralizing
+raw data --- but they are architectural and survey-oriented and do not address
+the interference-coupled channel coordination problem or provide algorithms and
+evaluations for it.
+
+\section{Critical Comparison and Research Gap}
+\label{sec:lit-comparison}
+
+Table~\ref{tab:lit-comparison} compares \FASCIA{} with the closest
+learning-based approaches along five properties: whether execution is
+distributed; whether training is federated; whether raw interaction experience
+remains at the network that produced it; whether ICI between partially
+overlapping channels is modelled; and whether unnecessary channel changes are
+explicitly discouraged.
+
+\begin{table}[!htb]
+\centering
+\caption[Comparison with representative learning-based approaches]{Comparison
+with representative learning-based spectrum and resource coordination
+approaches.}
+\label{tab:lit-comparison}
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+Work & Distr. & Fed. & Local & ICI & Mobility & Training \\
+     & exec.  & learn. & exp. & aware & aware & paradigm \\
+\midrule
+QDSA~\cite{naparstek2019deep} & Yes & No & No & No & No & Centralized DQN \\
+MADDQN-DCA~\cite{adeogun2023distributed} & Yes & No & No & No & No & MA DDQN \\
+IDSA~\cite{kaur2023deep} & Yes & No & No & No & No & Recurrent RL \\
+MARL-RM~\cite{du2022multi} & Yes & No & No & No & No & Multi-agent RL \\
+CARLTON~\cite{cohen2024carlton} & Yes & No & No & Yes & Yes & CTDE \\
+FRL-V2X~\cite{xu2024federated} & Yes & Yes & Yes & No & No & Federated RL \\
+FeDRL-D2D~\cite{noman2024fedrl} & Yes & Yes & Yes & No & No & Federated DDQN \\
+\textbf{FASCIA (this work)} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} &
+\textbf{Yes} & \textbf{Yes} & \textbf{Fed. Mellowmax} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\emph{What the works have in common.} All learning-based approaches in the table
+execute their policies distributedly from local observations, and the deep RL
+approaches rely on experience replay and on value-based learners of the DQN
+family. They also share the premise of this thesis that learned policies can
+coordinate spectrum use better than fixed rules.
+
+\emph{Where they differ.} The approaches differ in where learning takes place and
+in how much of the physical coupling they model. The centralized and CTDE
+schemes (QDSA, CARLTON) obtain strong policies by pooling experience; the
+independent multi-agent schemes avoid pooling but do not model ICI; and the
+federated schemes keep experience local but study environments in which ICI and
+spectrum mobility are not part of the problem. CARLTON is the only prior scheme
+that models ICI and mobility, and it is centralized in training.
+
+\emph{Relevance and relative value.} For the present thesis, CARLTON is the most
+valuable reference, because it defines the model and provides a strong,
+reproducible benchmark; the federated RL works are valuable as evidence that
+federation can work for radio resource management; and the bandit and
+game-theoretic literature is valuable for its formal guarantees and for its
+emphasis on stability, although its interference models are simpler. The agentic
+AI literature provides the framing but not the algorithms.
+
+\emph{Research gap.} No prior work learns interference-aware, mobility-aware
+channel coordination for partially overlapping channels while keeping each
+network's interaction experience local. Closing this gap requires answering
+whether federated aggregation can compensate for the information that pooled
+experience provides to the centralized learner, under client data that are both
+heterogeneous and coupled through interference. This is the gap that the
+research questions of Section~\ref{sec:intro-rq} address.

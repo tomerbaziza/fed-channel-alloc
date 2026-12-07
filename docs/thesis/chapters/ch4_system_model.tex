@@ -1,0 +1,288 @@
+% =============================================================================
+\chapter{System Model and Problem Formulation}
+\label{ch:model}
+% =============================================================================
+
+This chapter formalizes the wireless environment, the limited-information
+observation available to each network manager, the network-level objective, and
+the information structure of federated agentic learning. The physical model
+follows CARLTON~\cite{cohen2024carlton}, so that the results of this thesis are
+directly comparable with the centralized benchmark. The notation is summarized
+in Appendix~\ref{app:notation}.
+
+\section{Network Deployment Model}
+\label{sec:model-deployment}
+
+We consider $N$ coexisting wireless networks
+$\Nset=\{\Nset^{1},\dots,\Nset^{N}\}$ in a common geographical area. Network
+$\Nset^{n}$ serves $M^{n}\in\{1,\dots,M_{\max}\}$ users. In every scenario of the
+study, $N$ is drawn at random and each network receives $M^{n}\sim
+\mathcal{U}\{1,\dots,15\}$ users. The users of a network are scattered around
+its center according to an isotropic bivariate Gaussian distribution with
+standard deviation 50~m per axis. Network centers are placed sequentially: each
+new center is located at a distance $r\sim\mathcal{U}[50,500]$~m and an angle
+$\theta\sim\mathcal{U}[0,2\pi]$ from a previously placed center. This
+construction produces clusters of networks with very different neighborhood
+densities. In each network, the user that minimizes the total distance to the
+other users of the same network acts as the \emph{network manager}: it collects
+the users' reports and selects the network's operating channel.
+
+Figure~\ref{fig:model-scenario} shows a representative six-network scenario. The
+asymmetry visible in the figure --- networks of one or two users next to networks
+of more than ten, and managers with many close neighbors next to isolated ones ---
+is the structural origin of the heterogeneity that the federated clients face.
+
+\begin{figure}[!htb]
+\centering
+\includegraphics[width=0.85\textwidth]{fig_scenario.png}
+\caption[Representative six-network scenario]{Representative six-network
+scenario produced by the simulator. Dots are users colored by network, stars mark
+the network managers, and dashed lines connect network centers that are closer
+than 500~m.}
+\label{fig:model-scenario}
+\end{figure}
+
+\section{Channel Structure and Inter-Carrier Interference}
+\label{sec:model-channels}
+
+The shared band is partitioned into $K$ equal-sized channels of bandwidth $B$,
+indexed by $\Kset=\{1,\dots,K\}$. In the simulator $K=10$ and the carriers are
+spaced 2~MHz apart between 208 and 226~MHz. At every decision step each network
+operates on exactly one channel. The channels are \emph{not} orthogonal: as
+illustrated in Figure~\ref{fig:model-channels}, the spectrum of a transmission
+extends beyond its nominal channel, so a network operating on channel $\tilde{k}$
+interferes with a receiver tuned to channel $k$ even when $k\neq\tilde{k}$.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{0.9\textwidth}{!}{%
+\begin{tikzpicture}[scale=1.0, font=\small]
+  \def\sig{0.42}
+  \def\amp{1.25}
+  \draw[-{Latex[length=1.8mm]}] (-0.35,0) -- (7.9,0)
+        node[below right=0pt and -6pt, font=\scriptsize] {frequency};
+  \draw[-{Latex[length=1.8mm]}] (-0.35,0) -- (-0.35,2.25);
+  \node[font=\scriptsize, rotate=90, anchor=south] at (-0.72,0.9) {PSD};
+  \begin{scope}
+    \clip (2.55,0) rectangle (3.45,2.0);
+    \fill[red!25]
+      plot[domain=2.5:3.5,samples=60] (\x,{\amp*exp(-((\x-2.0)/\sig)^2)})
+      -- (3.5,0) -- (2.5,0) -- cycle;
+  \end{scope}
+  \foreach \i/\c in {0/blue,1/teal,2/violet,3/orange,4/brown,5/olive,6/purple}{
+    \draw[\c!75, thick]
+      plot[domain={\i-1.55}:{\i+1.55},samples=80]
+      (\x,{\amp*exp(-((\x-\i)/\sig)^2)});
+    \draw[gray!55, dotted] (\i,0) -- (\i,{\amp*1.02});
+  }
+  \foreach \i/\lab in {0/$f_1$,1/$f_2$,2/$f_3$,3/$f_4$,5/$f_{K-1}$,6/$f_K$}{
+    \draw (\i,0) -- (\i,-0.09) node[below, font=\scriptsize] {\lab};
+  }
+  \node[font=\scriptsize] at (4,-0.3) {$\cdots$};
+  \foreach \i/\lab in {0/$C_1$,1/$C_2$,2/$C_3$,3/$C_4$,6/$C_K$}{
+    \node[font=\scriptsize, anchor=south] at (\i,{\amp*1.03}) {\lab};
+  }
+  \draw[<->, gray!75] (0,-0.62) -- (1,-0.62)
+        node[midway, below, font=\scriptsize] {$f_{k+1}-f_{k}$};
+  \node[font=\scriptsize, red!65!black, align=center, anchor=west]
+        at (3.7,2.02) {ICI: residual overlap attenuated by $T(k,\tilde{k})$};
+  \draw[->, red!65!black, thin] (3.65,1.98) .. controls (3.2,1.6) .. (3.05,0.5);
+\end{tikzpicture}}
+\caption[Partially overlapping channel partition]{Partially overlapping,
+non-orthogonal channel partition. Channel $C_{i}$ is centered at carrier
+$f_{i}$; the shaded area illustrates the residual overlap that reaches a
+neighboring channel, attenuated by $T(k,\tilde{k})$.}
+\label{fig:model-channels}
+\end{figure}
+
+The leakage from channel $\tilde{k}$ into channel $k$ is captured by the
+attenuation $T(k,\tilde{k})$, which depends on the spectral distance
+$|k-\tilde{k}|$. Table~\ref{tab:model-attenuation} lists the profile used by the
+simulator. Co-channel interference is not attenuated; adjacent channels are
+attenuated by 20~dB, and the attenuation grows to 60~dB at four channels of
+separation. Beyond that, the attenuation is 90~dB while the relative frequency
+separation $|f_{k}-f_{\tilde{k}}|/f_{k}$ does not exceed 5\% and 110~dB
+otherwise; with the 2~MHz spacing used here, this means 90~dB at a distance of
+five channels and 110~dB from six channels on.
+
+\begin{table}[!htb]
+\centering
+\caption[Spectral attenuation profile]{Spectral attenuation $T(k,\tilde{k})$
+between a receiver on channel $k$ and an interferer on channel $\tilde{k}$.}
+\label{tab:model-attenuation}
+\begin{tabular}{@{}lc@{}}
+\toprule
+Spectral distance $|k-\tilde{k}|$ & Attenuation [dB] \\
+\midrule
+0 & 0 \\
+1 & 20 \\
+2 & 40 \\
+3 & 50 \\
+4 & 60 \\
+$\geq5$ and $|f_{k}-f_{\tilde{k}}|/f_{k}\leq0.05$ & 90 \\
+otherwise & 110 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Propagation and SINR}
+\label{sec:model-sinr}
+
+We write $(\cdot)^{l,n}_{m,j,k}$ for a quantity associated with user
+$m\in\Nset^{l}$, user $j\in\Nset^{n}$ and channel $k$; when only one user is
+involved, the second index is omitted. When user $i\in\Nset^{n}$ transmits to user
+$j\in\Nset^{n}$ on channel $k$, the SINR at the receiver is
+\begin{equation}
+\mathrm{SINR}^{n,n}_{i,j,k}=\frac{\mathrm{PR}^{n,n}_{i,j,k}}{I_{T}+I^{n}_{j,k}},
+\label{eq:model-sinr}
+\end{equation}
+where $\mathrm{PR}^{n,n}_{i,j,k}$ is the received signal power, $I_{T}$ the
+thermal noise power and $I^{n}_{j,k}$ the interference from all other networks.
+Interference among users of the same network is assumed to be resolved by its
+medium access control. The received power in decibels is
+\begin{equation}
+\mathrm{PR}^{n,n}_{i,j,k}=\mathrm{PT}^{n}_{j,k}-\mathrm{PL}^{n,n}_{i,j,k}
+-\chi^{n,n}_{i,j,k}-\psi^{n,n}_{i,j,k},
+\label{eq:model-pr}
+\end{equation}
+with transmit power $\mathrm{PT}$, Egli path loss $\mathrm{PL}$
+(Section~\ref{sec:bg-wireless}), and small-scale fading $\chi$ and shadowing
+$\psi$. The interference at user $j\in\Nset^{n}$ on channel $k$ sums the
+contributions of all users of all other networks,
+\begin{equation}
+I^{n}_{j,k}=\sum_{l\neq n}\sum_{m=1}^{M^{l}}\phi^{n,l}_{j,m,k},\qquad
+\phi^{n,l}_{j,m,k}=\mathrm{PR}^{n,l}_{j,m,k}-T(k,\tilde{k}^{l}),
+\label{eq:model-interference}
+\end{equation}
+where $\tilde{k}^{l}$ is the channel occupied by $\Nset^{l}$ and the subtraction
+is in decibels (the contributions are summed in linear power units). The effect
+of an interfering network is therefore determined jointly by its distance, through
+the path loss, and by its spectral separation, through $T$.
+
+In the simulator, every user transmits at 2~dBW (32~dBm) with unit antenna gains
+and 1~m antenna heights, and the noise floor is $I_{T}=-104.9$~dBm. Two
+simplifications inherited from the CARLTON reference implementation should be
+stated explicitly. First, the fading and shadowing terms of~\eqref{eq:model-pr}
+are not activated, so propagation is deterministic given the geometry. Second,
+the useful signal of a network is represented conservatively by the weakest
+intra-network received power, i.e., the minimum of $\mathrm{PT}-\mathrm{PL}$ over
+all pairs of its users, while the interference is computed per user and channel.
+Both choices are discussed in Section~\ref{sec:disc-validity}.
+
+\section{Limited-Information Quality Representation}
+\label{sec:model-qv}
+
+Users measure their SINR on every channel but report only one bit per channel,
+indicating whether the QoS sensitivity threshold $\mathrm{SINR}_{T}$ is met:
+\begin{equation}
+\mathrm{BSINR}^{n}_{j,k}=\mathbf{1}\bigl(\mathrm{SINR}^{n}_{j,k}>
+\mathrm{SINR}_{T}\bigr).
+\label{eq:model-bsinr}
+\end{equation}
+The manager fuses the $M^{n}\times K$ report matrix into the quality vector
+\begin{equation}
+\mathrm{QV}^{n}_{k}=\frac{1}{M^{n}}\sum_{j=1}^{M^{n}}\mathrm{BSINR}^{n}_{j,k},
+\qquad k\in\Kset,
+\label{eq:model-qv}
+\end{equation}
+whose $k$th entry is the fraction of the network's users that would be satisfied
+on channel $k$. The representation has three properties that matter for
+learning. Its dimension is $K$ regardless of the number of users; its
+granularity is $1/M^{n}$, so the vectors of small networks are much coarser than
+those of large ones; and it is a lossy projection of the interference field, from
+which the positions and channels of the other networks cannot be recovered.
+Wideband measurement of all channels is assumed, which modern spectrum-sensing
+techniques and software-defined radios make increasingly
+practical~\cite{arjoune2019comprehensive,nasser2021spectrum}.
+
+\section{Problem Formulation}
+\label{sec:model-problem}
+
+Let $c^{n}\in\Kset$ be the channel of network $\Nset^{n}$. The average SINR of
+user $j$ over the messages from the other users of its network, and the average
+SINR of the network, are
+\begin{equation}
+\mathrm{SINR}^{n}_{j,c^{n}}=\frac{1}{M^{n}-1}\sum_{i\neq j}
+\mathrm{SINR}^{n,n}_{j,i,c^{n}},\qquad
+\mathrm{SINR}^{n}_{c^{n}}=\frac{1}{M^{n}}\sum_{j=1}^{M^{n}}
+\mathrm{SINR}^{n}_{j,c^{n}}.
+\label{eq:model-sinr-net}
+\end{equation}
+The network-level objective is to maximize the average quality while guaranteeing
+a minimum quality to every network:
+\begin{equation}
+\max_{\{c^{n}\}_{n=1}^{N}}\ \frac{1}{N}\sum_{n=1}^{N}\mathrm{SINR}^{n}_{c^{n}}
+\quad\text{s.t.}\quad \mathrm{SINR}^{n}_{c^{n}}\geq\mathrm{SINR}^{*}\
+\ \forall n.
+\label{eq:model-objective}
+\end{equation}
+The constraint prevents solutions that raise the average by sacrificing
+individual networks. Under the limited-information representation, the
+objective becomes the average fraction of satisfied users,
+\begin{equation}
+\max_{\{c^{n}\}_{n=1}^{N}}\ \frac{1}{N}\sum_{n=1}^{N}\mathrm{QV}^{n}_{c^{n}}
+\quad\text{s.t.}\quad \mathrm{SINR}^{n}_{c^{n}}\geq\mathrm{SINR}^{*}\
+\ \forall n.
+\label{eq:model-objective-b}
+\end{equation}
+Problem~\eqref{eq:model-objective-b} describes the desired \emph{outcome}; it is
+not solved by a central optimizer. Its combinatorial structure --- a weighted,
+non-binary generalization of graph coloring --- makes repeated exact solution
+impractical~\cite{blum2003metaheuristics}, and a central optimizer would in any
+case require global information. Instead, each manager must learn a policy that
+selects its channel from its own observation, so that the joint behavior of the
+policies approximates~\eqref{eq:model-objective-b}. The evaluation metrics of
+Section~\ref{sec:method-metrics} measure how well this is achieved, through the
+average and the minimum channel quality at the end of each scenario.
+
+\section{Federated Agentic Learning Model}
+\label{sec:model-fl}
+
+Each network manager is an autonomous agent: it perceives the spectrum through
+$\mathrm{QV}^{n}$, acts by selecting $c^{n}$, observes the consequences, and
+improves its decisions from experience. Network manager $n$ is also federated
+client $n$ of a learning process coordinated by an aggregation server. The
+information structure is the defining element of the model:
+
+\begin{itemize}
+\item \emph{Local information.} The per-user binary reports, the quality vectors,
+the selected channels, the rewards and the stored transitions of a network
+remain at that network for the whole training process.
+\item \emph{Exchanged information.} Model parameters are exchanged: the server
+broadcasts the global model, and each participating client returns its locally
+updated model.
+\item \emph{Execution.} After training, every manager selects its channel from
+local information only; no message is exchanged with other managers or with the
+server.
+\end{itemize}
+
+This structure differs from the CTDE structure of CARLTON, in which the
+transitions themselves are sent to the central learner. Keeping the experience
+local is an architectural separation between networks. It is not a formal privacy
+guarantee, because model updates may still reveal information about the data
+that produced them~\cite{zhu2019deep}; mechanisms such as secure aggregation or
+differential privacy would be needed for that stronger
+property~\cite{bonawitz2017practical,abadi2016deep}.
+
+The federated clients face data that are heterogeneous in three ways: networks
+differ in size, and hence in the granularity of their observations; they differ
+in the number and distance of their interfering neighbors; and the experience of
+each client depends on the evolving policies of its neighbors. The third
+property, coupling through the shared medium, distinguishes this setting from
+conventional federated learning over independent local datasets.
+
+\section{Modelling Assumptions}
+\label{sec:model-assumptions}
+
+The model rests on the following assumptions. (i) Decisions are taken in a turn
+order: within a scenario, the managers act one after another in a random
+permutation, each receiving $T=20$ decision points after an initial round, so a
+scenario lasts $(T+1)N$ steps in the implementation. (ii) The deployment is static within a scenario; dynamics enter
+through the sequence of scenarios, each of which has a new random geometry,
+network count and user count. (iii) Users can sense all $K$ channels. (iv) Intra-network
+interference is handled by the medium access control. (v) The federated rounds
+are synchronous: the server waits for all participating clients before
+aggregating. (vi) Communication between clients and the server is reliable. These
+assumptions are standard for the problem class and identical to those of the
+centralized benchmark; their consequences are examined in
+Chapter~\ref{ch:discussion}.

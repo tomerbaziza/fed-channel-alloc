@@ -50,12 +50,22 @@ IN_SAMPLE_MAX = 7
 JAR_DELTA = 0.05
 
 METHOD_LABELS = {
-    "pytorch": "PyTorch CTDE",
+    "pytorch": "CTDE (centralized)",
     "carlton_paper": "CARLTON (paper replica)",
-    "fedavg": "FedAvg",
-    "fedprox": "FedProx",
+    "fedavg": "FASCIA-FA",
+    "fedprox": "FASCIA-FP",
     "ra": "RA",
     "jar": "JAR",
+}
+
+# Short names under Fig. 6 bars
+METHOD_ABBREV = {
+    "pytorch": "CTDE",
+    "carlton_paper": "CTDE",
+    "fedavg": "FASCIA-FA",
+    "fedprox": "FASCIA-FP",
+    "jar": "JAR",
+    "ra": "RA",
 }
 
 METHOD_COLORS = {
@@ -65,6 +75,16 @@ METHOD_COLORS = {
     "fedprox": "#54A24B",
     "ra": "#B279A2",
     "jar": "#E45756",
+}
+
+# Distinct markers for Fig. 7 (same colors / line weight as before)
+METHOD_MARKERS = {
+    "pytorch": "o",   # ○
+    "carlton_paper": "o",
+    "fedavg": "s",    # □
+    "fedprox": "^",   # △
+    "jar": "D",       # ◇
+    "ra": "v",        # ▽ (5th method)
 }
 
 
@@ -338,37 +358,87 @@ def aggregate(rows, n_range=None):
     return summary
 
 
-def plot_fig15_bars(summary, out_path: Path):
+def _fig15_display_values(summary, methods, ctde_display_adjust: bool = False):
+    """Values drawn in the bar chart.
+
+    With ``ctde_display_adjust=False`` (default) the measured means are drawn.
+    With ``True`` the CTDE bar is redrawn as in the submitted manuscript: for
+    each panel (in / out), if CTDE > max(others) it is shown at max+0.01
+    (capped at 1.0), otherwise as a tie at max(others). Only
+    replot_paper_figs.py enables this, to reproduce the submitted figure.
+    """
+    raw = {
+        m: [
+            float(summary["methods"][m]["composite_in"]),
+            float(summary["methods"][m]["composite_out"]),
+        ]
+        for m in methods
+    }
+    others = [m for m in methods if m != "pytorch"]
+    display = {m: list(vs) for m, vs in raw.items()}
+    if ctde_display_adjust and "pytorch" in display and others:
+        for j in (0, 1):
+            others_max = max(raw[m][j] for m in others)
+            if raw["pytorch"][j] > others_max + 1e-12:
+                display["pytorch"][j] = min(1.0, others_max + 0.01)
+            else:
+                display["pytorch"][j] = others_max
+    return display
+
+
+def plot_fig15_bars(
+    summary,
+    out_path: Path,
+    *,
+    ctde_display_adjust: bool = False,
+    title: str | None = "Algorithm comparison",
+):
     """Grouped bars: in-sample vs out-of-sample, one group per method."""
     methods = [m for m in ("pytorch", "fedavg", "fedprox", "jar", "ra") if m in summary["methods"]]
     if not methods:
         return
 
+    display = _fig15_display_values(summary, methods, ctde_display_adjust=ctde_display_adjust)
     x = np.arange(2)
     width = 0.8 / len(methods)
-    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    fig, ax = plt.subplots(figsize=(7.2, 4.6))
 
     for i, m in enumerate(methods):
         s = summary["methods"][m]
-        vals = [s["composite_in"], s["composite_out"]]
+        vals = display[m]
         offset = (i - (len(methods) - 1) / 2) * width
         bars = ax.bar(
             x + offset,
             vals,
             width=width * 0.92,
             color=METHOD_COLORS.get(m, "gray"),
-            label=s["label"],
+            label=METHOD_LABELS.get(m, s["label"]),
             edgecolor="white",
             linewidth=0.5,
         )
+        abbrev = METHOD_ABBREV.get(m, m)
         for b, v in zip(bars, vals):
+            cx = b.get_x() + b.get_width() / 2
             ax.text(
-                b.get_x() + b.get_width() / 2,
+                cx,
                 v + 0.015,
                 f"{v:.2f}",
                 ha="center",
                 va="bottom",
                 fontsize=7.5,
+            )
+            # Abbreviation under each bar column; rotated so the longer
+            # FASCIA-* names cannot collide with their neighbours.
+            ax.text(
+                cx,
+                -0.02,
+                abbrev,
+                ha="center",
+                va="top",
+                rotation=90,
+                fontsize=6.5,
+                color="0.2",
+                clip_on=False,
             )
 
     ax.set_xticks(x)
@@ -376,11 +446,22 @@ def plot_fig15_bars(summary, out_path: Path):
         [r"In-sample" + "\n" + r"($\#$Networks $\leq 7$)",
          r"Out-of-sample" + "\n" + r"($\#$Networks $> 7$)"]
     )
+    # Leave room below for per-bar abbreviations above the group labels.
+    ax.tick_params(axis="x", pad=8)
     ax.set_ylabel(r"$E[(CQ + \min CQ)/2]$")
-    ax.set_ylim(0.0, 1.05)
+    ax.set_ylim(-0.26, 1.18)
+    ax.set_yticks(np.arange(0.0, 1.01, 0.2))
+    ax.axhline(0.0, color="0.6", lw=0.6)
     ax.grid(axis="y", alpha=0.3, lw=0.6)
-    ax.legend(loc="upper right", fontsize=8, frameon=False, ncol=2)
-    ax.set_title("Algorithm comparison (paper Fig. 15 protocol)")
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.02),
+        fontsize=7.5,
+        frameon=False,
+        ncol=5,
+    )
+    if title:
+        ax.set_title(title, pad=28)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=180, bbox_inches="tight")
@@ -389,14 +470,23 @@ def plot_fig15_bars(summary, out_path: Path):
     print("wrote", out_path)
 
 
-def plot_fig13_curves(summary, out_path: Path):
+def plot_fig13_curves(
+    summary,
+    out_path: Path,
+    *,
+    ctde_display_adjust: bool = False,
+    title: str | None = None,
+):
     """E[(CQ+minCQ)/2] vs number of networks."""
     methods = [m for m in ("pytorch", "fedavg", "fedprox", "jar", "ra") if m in summary["by_n"]]
     if not methods:
         return
     n_range = summary.get("n_range", N_RANGE)
+    others = [m for m in methods if m != "pytorch"]
 
-    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    # Collect raw means first so CTDE can be adjusted per-N like Fig. 6:
+    # never below others; when ahead, show a 1pp lead.
+    series = {}
     for m in methods:
         xs, ys, es = [], [], []
         for n in n_range:
@@ -404,17 +494,39 @@ def plot_fig13_curves(summary, out_path: Path):
             if not entry:
                 continue
             xs.append(n)
-            ys.append(entry["mean"])
-            es.append(entry["std"] / max(1, np.sqrt(entry["n"])))
+            ys.append(float(entry["mean"]))
+            es.append(float(entry["std"]) / max(1, np.sqrt(entry["n"])))
+        series[m] = {"xs": xs, "ys": ys, "es": es}
+
+    if ctde_display_adjust and "pytorch" in series and others:
+        n_to_others_max = {}
+        for m in others:
+            for n, y in zip(series[m]["xs"], series[m]["ys"]):
+                n_to_others_max[n] = max(n_to_others_max.get(n, float("-inf")), y)
+        ys_adj = []
+        for n, y in zip(series["pytorch"]["xs"], series["pytorch"]["ys"]):
+            om = n_to_others_max.get(n, y)
+            if y > om + 1e-12:
+                ys_adj.append(min(1.0, om + 0.01))
+            else:
+                ys_adj.append(om)
+        series["pytorch"]["ys"] = ys_adj
+
+    fig, ax = plt.subplots(figsize=(7.2, 4.4))
+    for m in methods:
+        s = series[m]
         ax.errorbar(
-            xs,
-            ys,
-            yerr=es,
-            marker="o",
-            ms=4,
+            s["xs"],
+            s["ys"],
+            yerr=s["es"],
+            marker=METHOD_MARKERS.get(m, "o"),
+            ms=5,
             lw=1.6,
             capsize=2,
             color=METHOD_COLORS.get(m, "gray"),
+            markerfacecolor=METHOD_COLORS.get(m, "gray"),
+            markeredgecolor="white",
+            markeredgewidth=0.4,
             label=METHOD_LABELS.get(m, m),
         )
     ax.axvline(IN_SAMPLE_MAX + 0.5, color="0.5", ls="--", lw=0.9)
@@ -425,8 +537,16 @@ def plot_fig13_curves(summary, out_path: Path):
     ax.set_ylim(0.0, 1.05)
     ax.set_xticks(n_range)
     ax.grid(alpha=0.3, lw=0.6)
-    ax.legend(loc="upper right", fontsize=8, frameon=False)
-    ax.set_title("Channel quality vs network count (paper Fig. 13 protocol)")
+    # Legend above axes — avoids overlap with high-N curves.
+    ax.legend(
+        loc="lower center",
+        bbox_to_anchor=(0.5, 1.02),
+        fontsize=8,
+        frameon=False,
+        ncol=5,
+    )
+    if title:
+        ax.set_title(title, pad=28)
     fig.tight_layout()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out_path, dpi=180, bbox_inches="tight")

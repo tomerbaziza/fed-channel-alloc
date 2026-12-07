@@ -33,6 +33,9 @@ class QResNet(nn.Module):
 
     def _init_weights(self, weight_init):
         # Paper Table II: Glorot-Uniform weights, zero biases (Keras Dense default).
+        # "default" keeps PyTorch's built-in initialization of nn.Linear.
+        if weight_init in (None, "default"):
+            return
         for module in self.modules():
             if isinstance(module, nn.Linear):
                 if weight_init == "glorot":

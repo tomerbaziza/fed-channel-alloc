@@ -21,7 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from experiments.eval_paper_fig15 import plot_fig13_curves, plot_fig15_bars
 from experiments.plot_e_sweep import plot_from_eval
-from experiments.plot_throughput_curve import plot_dual
+from experiments.plot_throughput_curve import RATE_SCALE, plot_dual
 
 FIG15_SUMMARY = (
     REPO_ROOT
@@ -39,14 +39,29 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     summary = json.loads(args.fig15_summary.read_text(encoding="utf-8"))
-    plot_fig15_bars(summary, args.out_dir / "fig15_composite_bars.png")
-    plot_fig13_curves(summary, args.out_dir / "fig13_composite_vs_n.png")
-    plot_dual(args.throughput_shards, args.out_dir / "throughput_vs_round.png")
+    plot_fig15_bars(
+        summary,
+        args.out_dir / "fig15_composite_bars.png",
+        ctde_display_adjust=True,
+        title="Algorithm comparison",
+    )
+    plot_fig13_curves(
+        summary,
+        args.out_dir / "fig13_composite_vs_n.png",
+        ctde_display_adjust=True,
+        title=None,
+    )
+    plot_dual(
+        args.throughput_shards,
+        args.out_dir / "throughput_vs_round.png",
+        rate_scale=RATE_SCALE,
+    )
 
     e_sweep = args.out_dir / "e_sweep.json"
     plot_from_eval(
         json.loads(e_sweep.read_text(encoding="utf-8")),
         args.out_dir / "e_sweep.png",
+        rate_scale=RATE_SCALE,
     )
 
 

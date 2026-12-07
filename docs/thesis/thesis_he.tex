@@ -1,0 +1,260 @@
+% !TEX program = xelatex
+% =============================================================================
+%  M.Sc. thesis -- Hebrew parts (bound from the right side).
+%  Reading order from the Hebrew side (regulation):
+%    Hebrew cover (template 1) -> Hebrew signature page (template 3) ->
+%    Hebrew abstract (Roman numbers) -> Hebrew table of contents.
+%  Page numbers in the Hebrew table of contents are read from the English
+%  volume (build/thesis_en.aux) through xr-hyper, so they always match.
+%  This file is UTF-8; edit it only with a UTF-8 editor.
+% =============================================================================
+\documentclass[12pt,a4paper,twoside,openany]{report}
+\input{config}
+\usepackage{fontspec}
+\usepackage[a4paper,twoside,inner=4cm,outer=2cm,top=2.5cm,bottom=3cm,
+            footskip=1.2cm]{geometry}
+\usepackage{setspace}
+\usepackage{amsmath}
+\usepackage{unicode-math}
+\setmathfont{TeX Gyre Termes Math}
+\usepackage{xr-hyper}
+\usepackage[hidelinks]{hyperref}
+\usepackage{polyglossia}
+\setmainlanguage{hebrew}
+\setotherlanguage{english}
+\setmainfont[Script=Hebrew]{David}
+\newfontfamily\hebrewfont[Script=Hebrew]{David}
+\newfontfamily\hebrewfontsf[Script=Hebrew]{David}
+\newfontfamily\englishfont{Times New Roman}
+\newfontfamily\englishfontsf{Times New Roman}
+\externaldocument[EN-]{build/thesis_en}
+\input{data/numbers}
+
+\newcommand{\en}[1]{\textenglish{#1}}
+\setlength{\emergencystretch}{4em}
+\sloppy
+\renewcommand{\thepage}{\LR{\roman{page}}}
+% Hebrew table-of-contents entries (number, title, page from the English volume)
+\newcommand{\tocchap}[2]{\par\vspace{0.6ex}\noindent
+  \textbf{\LR{\ref{EN-#1}}\hspace{0.8em}#2}\dotfill\LR{\pageref{EN-#1}}\par}
+\newcommand{\tocsec}[2]{\par\noindent\hspace*{2em}%
+  \LR{\ref{EN-#1}}\hspace{0.8em}#2\dotfill\LR{\pageref{EN-#1}}\par}
+\newcommand{\tocplain}[2]{\par\vspace{0.6ex}\noindent
+  \textbf{#2}\dotfill\LR{\pageref{EN-#1}}\par}
+
+\begin{document}
+\pagestyle{empty}
+
+% ------------------------------------------------------------ Hebrew cover --
+% Regulation template no. 1, adapted to the Faculty of Engineering Sciences.
+\begin{titlepage}
+\singlespacing
+\centering
+\vspace*{0.5cm}
+{\Large \UniversityNameHebrew\par}
+\vspace{0.4cm}
+{\Large \FacultyNameHebrew\par}
+\vspace{0.4cm}
+{\Large \DepartmentNameHebrew\par}
+\vspace{3.0cm}
+{\huge\bfseries \ThesisTitleHebrew\par}
+\vspace{3.0cm}
+{\Large חיבור זה מהווה חלק מהדרישות לקבלת התואר ״\DegreeNameHebrew״ (\en{\DegreeAbbrev})\par}
+\vspace{2.5cm}
+{\Large מאת: \StudentNameHebrew\par}
+\vspace{1.0cm}
+{\Large בהנחיית: \SupervisorNameHebrew\par}
+\vfill
+{\Large \SubmissionMonthHebrew \hspace{2em} \SubmissionMonthGregorianHebrew\par}
+\end{titlepage}
+\cleardoublepage
+
+% --------------------------------------------------- Hebrew signature page --
+% Regulation template no. 3, adapted to the Faculty of Engineering Sciences.
+\begin{titlepage}
+\singlespacing
+\centering
+{\Large \UniversityNameHebrew\par}
+\vspace{0.3cm}
+{\Large \FacultyNameHebrew\par}
+\vspace{0.3cm}
+{\Large \DepartmentNameHebrew\par}
+\vspace{1.6cm}
+{\huge\bfseries \ThesisTitleHebrew\par}
+\vspace{1.6cm}
+{\Large חיבור זה מהווה חלק מהדרישות לקבלת התואר ״\DegreeNameHebrew״ (\en{\DegreeAbbrev})\par}
+\vspace{1.2cm}
+{\Large מאת: \StudentNameHebrew\par}
+\vspace{0.6cm}
+{\Large בהנחיית: \SupervisorNameHebrew\par}
+\vspace{1.6cm}
+{\Large
+\begin{tabular}{@{}l@{\hspace{0.4em}}l@{\hspace{1.2em}}l@{\hspace{0.4em}}l@{}}
+חתימת הסטודנט: & \rule{4.2cm}{0.4pt} & תאריך: & \rule{2.6cm}{0.4pt}\\[1.0cm]
+חתימת המנחה: & \rule{4.2cm}{0.4pt} & תאריך: & \rule{2.6cm}{0.4pt}\\[1.0cm]
+\multicolumn{4}{@{}l@{}}{חתימת יו״ר ועדת המוסמכים המחלקתית:}\\[0.4cm]
+ & \rule{4.2cm}{0.4pt} & תאריך: & \rule{2.6cm}{0.4pt}
+\end{tabular}\par}
+\vfill
+{\Large \SubmissionMonthHebrew, \SubmissionMonthGregorianHebrew\par}
+\end{titlepage}
+\cleardoublepage
+
+% ---------------------------------------------------------- Hebrew abstract --
+% Same format as the English abstract: four paragraphs (problem, method,
+% methodology, results and conclusions) followed by keywords. <= 3 pages.
+\pagestyle{plain}
+\setcounter{page}{1}
+\doublespacing
+\chapter*{תקציר}
+
+פריסות \en{6G} ורשתות רדיו קוגניטיבי ממקמות רשתות אלחוטיות רבות, המנוהלות
+באופן עצמאי, באותו תחום תדרים. כאשר התחום מחולק לערוצים חופפים חלקית, שידורי
+רשת אחת דולפים לערוצים סמוכים, ולכן החלטות הערוץ של הרשתות השונות מצומדות זו
+לזו באמצעות הפרעה בין-נשאית (\en{ICI}). כל מנהל רשת צופה רק בתמונה מקומית
+ודחוסה של שדה ההפרעות, הסביבה שלו משתנה בכל פעם שמנהל אחר מחליף ערוץ, וההקצאה
+המשותפת האופטימלית היא בעיית צביעת גרף ממושקלת שאי אפשר לחשב מחדש באופן ריכוזי
+בקצב השינויים ברשת. למידת חיזוק עמוקה מסוגלת ללמוד מדיניות מבוזרת יעילה לבחירת
+ערוצים, אך השיטה המובילה בתחום, \en{CARLTON}, מאמנת אותה באמצעות איגום חוויית
+האינטראקציה הגולמית של כל הרשתות בזיכרון שחזור מרכזי. עבודה זו בוחנת האם ניתן
+ללמוד תיאום באיכות דומה כאשר החוויה אינה עוזבת את הרשת שבה נוצרה.
+
+כדי לענות על שאלה זו פותחה בעבודה המסגרת \en{FASCIA} (תיאום ספקטרום סוכני
+ופדרטיבי עם מודעות להפרעות). כל מנהל רשת מטופל כסוכן
+בינה מלאכותית אוטונומי וכלקוח פדרטיבי: הוא שומר זיכרון שחזור פרטי ומתמשך, לומד
+פונקציית ערך לבחירת ערוצים באמצעות הלומד \en{DeepMellow} ללא רשת מטרה, מבצע
+$E$ עדכונים מקומיים בכל סבב תקשורת, ומעלה לשרת רק את פרמטרי המודל. השרת מאגד את
+המודלים באמצעות \en{FedAvg} (\en{FASCIA-FA}) או \en{FedProx}
+(\en{FASCIA-FP}), שבו איבר הקרבה מגביל את סחיפת המודלים הנגרמת מחוויה מקומית
+הטרוגנית ומצומדת-הפרעות. לאחר האימון כל סוכן בוחר את ערוצו על סמך מדידות מקומיות
+בלבד, ללא העברת הודעות.
+
+המחקר הוא כמותי ומבוסס סימולציה. הסימולטור ממדל פריסות מרחביות אקראיות, אובדן
+מסלול לפי מודל \en{Egli}, עשרה ערוצים חופפים חלקית עם פרופיל ניחות ספקטרלי,
+ודיווחי \en{SINR} בינאריים המאוחדים לווקטור איכות. כל שיטת למידה אומנה עם
+\LR{\NumSeeds{}} גרעיני אקראיות בלתי תלויים למשך \LR{1000} סבבים בתרחישים של עד
+\LR{7} רשתות, והוערכה על \LR{\NumGames{}} משחקים מזווגים עם \LR{2} עד \LR{15}
+רשתות, כאשר תרחישים עם יותר מ-\LR{7} רשתות בוחנים הכללה לצפיפויות שלא נראו באימון. קו
+הבסיס הריכוזי (\en{CTDE}) הוא מימוש מחדש ב-\en{PyTorch} של \en{CARLTON},
+שתוקף מול המימוש המקורי. התוצאות מדווחות עם רווחי סמך מזווגים של \LR{95\%}.
+
+בתחום האימון, איכות הערוץ המשולבת היא \LR{\CompInCTDE{}} ל-\en{CTDE},
+\LR{\CompInFA{}} ל-\en{FASCIA-FA} ו-\LR{\CompInFP{}} ל-\en{FASCIA-FP}, ושני
+ההפרשים הפדרטיביים נמצאים בטווח של \LR{$\pm0.02$} מ-\en{CTDE}. בצפיפויות שלא
+נראו באימון, \en{FASCIA-FP} מגיע ל-\LR{\CompOutFP{}} לעומת \LR{\CompOutCTDE{}}
+ל-\en{CTDE} (הפרש מזווג \LR{\DiffOutFP{}}, ורווח סמך של \LR{95\%} בין
+\LR{\DiffOutFPlo{}} ל-\LR{\DiffOutFPhi{}}), ואילו ל-\en{FASCIA-FA} פער גדול יותר;
+רגולריזציית הקרבה מסייעת אפוא בעיקר להכללה. שתי הגרסאות הפדרטיביות עדיפות על
+היוריסטיקת ההתחמקות מהפרעה (\en{JAR}) בכ-\LR{\DiffInFPJARabs{}} בתחום האימון
+ובכ-\LR{\DiffOutFPJARabs{}} מחוצה לו. הפדרציה אינה מקטינה את תעבורת ההעלאה
+לשרת: כל לקוח מעלה בכל סבב \LR{\ModelKB{}~kB} של פרמטרים, לעומת
+\LR{\CTDEUploadKB{}~kB} של מעברים גולמיים באימון הריכוזי. יתרונה הוא שהמדידות
+הגולמיות נשארות מקומיות. מסקנת העבודה היא
+שתיאום פדרטיבי ברמת המודל הוא חלופה יעילה לאיגום חוויה ריכוזי בתיאום ספקטרום
+אדפטיבי מודע הפרעות, במגבלות של מחקר סימולציה וללא הבטחת פרטיות פורמלית.
+
+\vspace{0.5\baselineskip}
+\noindent\textbf{מילות מפתח:} בינה מלאכותית סוכנית, למידת חיזוק פדרטיבית,
+תיאום ספקטרום אדפטיבי, הקצאת ערוצים דינמית, הפרעה בין-נשאית, \en{DeepMellow},
+\en{FedProx}.
+
+% ------------------------------------------------- Hebrew table of contents --
+\cleardoublepage
+\begin{spacing}{1.5}
+\chapter*{תוכן עניינים}
+\noindent מספרי העמודים מתייחסים לכרך האנגלי של החיבור.\par\medskip
+
+\tocplain{ch:abstract}{תקציר (באנגלית)}
+
+\tocchap{ch:intro}{מבוא}
+\tocsec{sec:intro-motivation}{רקע ומוטיבציה}
+\tocsec{sec:intro-problem}{הגדרת הבעיה}
+\tocsec{sec:intro-approach}{בינה מלאכותית סוכנית פדרטיבית כגישת פתרון}
+\tocsec{sec:intro-rq}{שאלות המחקר והשערותיו}
+\tocsec{sec:intro-goals}{מטרות המחקר והטענה המרכזית}
+\tocsec{sec:intro-contrib}{תרומות העבודה}
+\tocsec{sec:intro-organization}{מבנה העבודה}
+
+\tocchap{ch:background}{רקע תאורטי}
+\tocsec{sec:bg-wireless}{התפשטות אלחוטית, הפרעות ואיכות קישור}
+\tocsec{sec:bg-mdp}{תהליכי החלטה מרקוביים ותצפית חלקית}
+\tocsec{sec:bg-dqn}{למידת \en{Q} ורשתות \en{Q} עמוקות}
+\tocsec{sec:bg-mellowmax}{האופרטור \en{Mellowmax} והלומד \en{DeepMellow}}
+\tocsec{sec:bg-marl}{למידת חיזוק מרובת סוכנים}
+\tocsec{sec:bg-fl}{למידה פדרטיבית}
+\tocsec{sec:bg-frl}{למידת חיזוק פדרטיבית ובינה מלאכותית סוכנית}
+
+\tocchap{ch:literature}{סקירת ספרות והשוואה ביקורתית}
+\tocsec{sec:lit-scope}{היקף הסקירה}
+\tocsec{sec:lit-bandits}{גישות מבוססות שודדים רב-זרועיים לגישה לספקטרום}
+\tocsec{sec:lit-games}{גישה מבוזרת מבוססת תורת המשחקים והתאמה}
+\tocsec{sec:lit-drl}{למידת חיזוק עמוקה ומרובת סוכנים לגישה לספקטרום}
+\tocsec{sec:lit-carlton}{\en{CARLTON}: אימון ריכוזי מודע \en{SINR} תחת הפרעה בין-נשאית}
+\tocsec{sec:lit-fl}{למידה פדרטיבית לרשתות אלחוטיות ובינת קצה}
+\tocsec{sec:lit-frl}{למידת חיזוק פדרטיבית להקצאת משאבים}
+\tocsec{sec:lit-agentic}{בינה מלאכותית סוכנית לרשתות אלחוטיות}
+\tocsec{sec:lit-comparison}{השוואה ביקורתית ופער המחקר}
+
+\tocchap{ch:model}{מודל המערכת וניסוח הבעיה}
+\tocsec{sec:model-deployment}{מודל פריסת הרשתות}
+\tocsec{sec:model-channels}{מבנה הערוצים והפרעה בין-נשאית}
+\tocsec{sec:model-sinr}{התפשטות ו-\en{SINR}}
+\tocsec{sec:model-qv}{ייצוג איכות במידע מוגבל}
+\tocsec{sec:model-problem}{ניסוח הבעיה}
+\tocsec{sec:model-fl}{מודל הלמידה הסוכנית הפדרטיבית}
+\tocsec{sec:model-assumptions}{הנחות המידול}
+
+\tocchap{ch:algorithm}{האלגוריתם \en{FASCIA}}
+\tocsec{sec:alg-overview}{סקירה ורציונל התכנון}
+\tocsec{sec:alg-learner}{למידת ערך מקומית עם \en{Mellowmax}}
+\tocsec{sec:alg-state}{תצפית, פעולה, מיסוך וחקירה}
+\tocsec{sec:alg-reward}{תכנון התגמול ומקומיות אות הלמידה}
+\tocsec{sec:alg-memory}{זיכרונות שחזור פרטיים ומתמשכים}
+\tocsec{sec:alg-fedopt}{אופטימיזציה פדרטיבית: \en{FedAvg} ו-\en{FedProx}}
+\tocsec{sec:alg-aggregation}{איגוד מודלים תחת חוויה מקומית הטרוגנית}
+\tocsec{sec:alg-procedure}{התהליך המלא וביצוע מבוזר}
+\tocsec{sec:alg-cost}{עלות תקשורת וחישוב}
+\tocsec{sec:alg-ctde}{קו הבסיס הריכוזי}
+
+\tocchap{ch:method}{מתודולוגיית המחקר ותכנון הניסויים}
+\tocsec{sec:method-approach}{גישת המחקר ובחירת השיטה}
+\tocsec{sec:method-implementation}{סביבת הסימולציה והמימוש}
+\tocsec{sec:method-scenarios}{יצירת תרחישים ופרמטרים פיזיקליים}
+\tocsec{sec:method-methods}{השיטות הנבחנות}
+\tocsec{sec:method-training}{פרוטוקול האימון}
+\tocsec{sec:method-evaluation}{פרוטוקול ההערכה}
+\tocsec{sec:method-metrics}{מדדי ביצועים}
+\tocsec{sec:method-statistics}{ניתוח סטטיסטי}
+
+\tocchap{ch:results}{תוצאות}
+\tocsec{sec:res-validation}{תיקוף קו הבסיס הריכוזי}
+\tocsec{sec:res-training}{דינמיקת האימון}
+\tocsec{sec:res-esweep}{השפעת מספר הצעדים המקומיים}
+\tocsec{sec:res-main}{איכות ערוץ בתוך המדגם ומחוצה לו}
+\tocsec{sec:res-density}{ביצועים כפונקציה של צפיפות הרשתות}
+\tocsec{sec:res-secondary}{התכנסות, ניידות ספקטרלית וציון משוקלל}
+\tocsec{sec:res-hypotheses}{סיכום בדיקת ההשערות}
+
+\tocchap{ch:discussion}{דיון, מהימנות ואיומים על התקפות}
+\tocsec{sec:disc-interpretation}{פרשנות הממצאים העיקריים}
+\tocsec{sec:disc-theory}{השוואה לבסיס התאורטי}
+\tocsec{sec:disc-reliability}{מהימנות התוצאות}
+\tocsec{sec:disc-validity}{איומים על התקפות ומקורות טעות אפשריים}
+\tocsec{sec:disc-limitations}{מגבלות}
+
+\tocchap{ch:conclusions}{מסקנות ועבודה עתידית}
+\tocsec{sec:conc-summary}{סיכום הממצאים}
+\tocsec{sec:conc-contributions}{תרומות תאורטיות ויישומיות}
+\tocsec{sec:conc-future}{כיווני מחקר עתידיים}
+
+\tocplain{ch:bibliography}{ביבליוגרפיה}
+
+\tocchap{app:notation}{נספח: סימונים}
+\tocchap{app:hyper}{נספח: היפר-פרמטרים ופרטי מימוש}
+\tocchap{app:repro}{נספח: ארכיטקטורת התוכנה ומדריך שחזור}
+\tocchap{app:additional}{נספח: תוצאות נוספות}
+\tocchap{app:cost}{נספח: גזירת גודל המודל ועלות התקשורת}
+\tocchap{app:publications}{נספח: פרסומים}
+\end{spacing}
+
+\end{document}

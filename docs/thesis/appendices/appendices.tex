@@ -1,0 +1,199 @@
+% =============================================================================
+%  Appendices (listed in the table of contents and in the List of Appendices).
+% =============================================================================
+
+% -----------------------------------------------------------------------------
+\thesisappendix{Notation}{app:notation}
+% -----------------------------------------------------------------------------
+
+\begin{table}[!htb]
+\centering
+\caption[Main notation]{Main notation used in the thesis.}
+\label{tab:app-notation}
+\begin{tabular}{@{}p{0.33\textwidth}p{0.63\textwidth}@{}}
+\toprule
+Symbol & Meaning \\
+\midrule
+$N$, $\Nset^{n}$ & number of networks; network $n$ \\
+$M^{n}$, $M_{\max}$ & number of users of $\Nset^{n}$; maximum number of users \\
+$K$, $\Kset$, $B$ & number of channels; channel set; per-channel bandwidth \\
+$c^{n}$ & operating channel of $\Nset^{n}$ \\
+$T(k,\tilde{k})$ & attenuation between channels $k$ and $\tilde{k}$ \\
+$\mathrm{SINR}^{*}$, $\mathrm{SINR}_{T}$ & QoS requirement; reporting threshold \\
+$\mathrm{BSINR}^{n}_{j,k}$ & binary QoS report of user $j$ on channel $k$ \\
+$\mathrm{QV}^{n}$ & quality vector of $\Nset^{n}$ \\
+$\mathrm{CBR}^{n}$, $L_{\mathrm{CBR}}$ & binary code of the current channel; its length \\
+$s^{n}$, $a^{n}$, $r_{p}$ & state, action and personal reward of agent $n$ \\
+$\rho$ & weight of the personal reward (CTDE: 0.7, \FASCIA{}: 1) \\
+$Q(s,a;w)$, $w$, $d_{w}$ & value network; parameters; number of parameters \\
+$\gamma$, $\omega$, $\delta$ & discount factor; mellowmax temperature; Huber parameter \\
+$\mathcal{D}^{n}$, $S_{z}$, $b_{z}$ & replay memory of client $n$; capacity; mini-batch size \\
+$t$, $R$, $T$ & round index; number of rounds; decisions per network and episode \\
+$E$, $\mu$ & local steps per round; proximal coefficient \\
+$\mathcal{C}_{t}$, $N_{t}$ & participating clients in round $t$; their number \\
+$F_{n}$, $h_{n}$ & local objective; proximal local objective \\
+$\epsilon_{b}$, $\beta$ & exploration probability; Boltzmann inverse temperature \\
+$\CQbar$, $\minCQ$ & average and minimum final channel quality \\
+ANCC(S), CT(S), SES, WS & mobility, convergence, efficiency and weighted scores \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------------
+\thesisappendix{Hyperparameters and Implementation Details}{app:hyper}
+% -----------------------------------------------------------------------------
+
+Tables~\ref{tab:method-sim} and~\ref{tab:method-hyper} list the simulation and
+training parameters. The following implementation details complete them.
+
+\begin{itemize}
+\item \emph{Scenario horizon.} A scenario has $(T+1)N=21N$ decision steps; the
+networks act in a random permutation that is fixed for the scenario, and the
+initial channel of every network is drawn uniformly.
+\item \emph{Value network.} Input layer $(L_{\mathrm{CBR}}+K)\to128$, two hidden
+layers $128\to128$ with residual connections, output layer $128\to K$; Leaky-ReLU
+with slope 0.2. The models of the main campaign use PyTorch's default
+(Kaiming-uniform) initialization; the paper-faithful CARLTON replica uses
+Glorot-uniform weights and zero biases, as in CARLTON. In the released code the
+choice is made with the \code{weight_init} argument (\code{"default"} or
+\code{"glorot"}).
+\item \emph{Optimizer.} Adam with $\beta_{1}=0.9$, $\beta_{2}=0.999$,
+$\epsilon=10^{-7}$.
+\item \emph{Exploration.} With probability $\epsilon_{b}$ the action is sampled from
+the softmax of the masked values ($\beta=1$); otherwise the greedy action is taken.
+$\epsilon_{b}$ decreases linearly from 0.5 to 0.01 over the first 500 rounds.
+\item \emph{Masking.} Channels with $\mathrm{QV}^{n}_{k}=0$ receive a value of
+$-10^{9}$ before action selection; if all channels are masked, the current channel
+is kept.
+\item \emph{FedProx term.} The proximal penalty $\frac{\mu}{2}\sum_{i}(w_{i}-
+w^{t}_{i})^{2}$ is added to the Huber loss of each local mini-batch.
+\item \emph{Aggregation.} Element-wise mean of the state dictionaries of the
+participating clients.
+\item \emph{Inference.} After training, 100 episodes are played with frozen
+parameters and $\epsilon_{b}=0$.
+\item \emph{Seeds.} Training seeds of the main campaign start at 20260901 for the
+federated methods; evaluation game $g$ at network count $N$ uses the scenario seed
+$424242+1000N+g$.
+\end{itemize}
+
+% -----------------------------------------------------------------------------
+\thesisappendix{Software Architecture and Reproducibility Guide}{app:repro}
+% -----------------------------------------------------------------------------
+
+The implementation is publicly available~\cite{baziza2026code}. Its main components
+are:
+
+\begin{itemize}
+\item \code{SimulationEnvironments/Pythonic_Environment.py} --- wireless
+environment: deployment, interference matrix, quality vectors, turn-based steps.
+\item \code{SimulationEnvironments/Egli.py} --- Egli path loss and the spectral
+attenuation table.
+\item \code{Utils/RandomLocationOfNetworks.py} --- random scenario generation.
+\item \code{BuildingBlocks/Coordinator.py} --- scenario loop, rewards
+(Algorithm~\ref{alg:alg-reward}), storage of transitions in the replay memories.
+\item \code{DeepMellow_Single_agent/DeepMellow_no_epsilon.py} --- value network,
+mellowmax target, masking, exploration and the FedProx term.
+\item \code{BuildingBlocks/TrainBlock.py} --- federated averaging and the central
+learner of the CTDE benchmark.
+\item \code{main_v3.py} --- federated training (Algorithm~\ref{alg:alg-fascia}).
+\item \code{main_centralized.py} --- CTDE benchmark.
+\item \code{experiments/run_main_comparison_multiseed.py} --- the 30-seed
+training campaign.
+\item \code{experiments/eval_paper_fig15.py} --- the 420-game evaluation.
+\item \code{experiments/eval_throughput_curve.py},
+\code{experiments/eval_e_sweep.py} --- the auxiliary studies.
+\item \code{experiments/thesis_stats.py} --- all numbers and tables of this thesis.
+\item \code{experiments/replot_thesis_figs.py} --- all figures of this thesis.
+\end{itemize}
+
+The thesis itself is built with \code{docs/thesis/build_thesis.py} (XeLaTeX and
+Biber), and \code{docs/thesis/check_compliance.py} verifies the formatting rules of
+the thesis regulations on the produced PDF.
+
+% -----------------------------------------------------------------------------
+\thesisappendix{Additional Results}{app:additional}
+% -----------------------------------------------------------------------------
+
+Tables~\ref{tab:app-pern} and~\ref{tab:app-pern-ci} list the composite channel
+quality of every method for every network count, and Table~\ref{tab:app-esweep}
+lists the results of the sensitivity study over the number of local steps.
+
+\begin{table}[!htb]
+\centering
+\caption[Composite channel quality per network count]{Composite channel quality
+per number of networks (mean over 30 games). The line separates the training
+densities from unseen densities.}
+\label{tab:app-pern}
+\input{tables/per_n_composite.tex}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption[Confidence-interval half-widths per network count]{Half-width of the 95\%
+confidence interval of the values in Table~\ref{tab:app-pern}.}
+\label{tab:app-pern-ci}
+\input{tables/per_n_ci.tex}
+\end{table}
+
+\begin{table}[!htb]
+\centering
+\caption[Sensitivity to the number of local steps]{Composite channel quality and
+user rate of \FASCIAFP{} ($\mu=0.01$) as a function of the number of local steps
+$E$ (mean $\pm$ standard deviation over \EsweepSeeds{} seeds; $B=2$~MHz).}
+\label{tab:app-esweep}
+\input{tables/e_sweep.tex}
+\end{table}
+
+The inference rewards over 100 frozen episodes per seed (mean $\pm$ standard
+deviation over \NumSeeds{} seeds) are \InfRewardFA{}~$\pm$~\InfRewardStdFA{} for
+\FASCIAFA{} and \InfRewardFP{}~$\pm$~\InfRewardStdFP{} for \FASCIAFP{} (personal
+reward), and \InfRewardCTDE{}~$\pm$~\InfRewardStdCTDE{} for CTDE (reward with the
+social term). They agree with the training rewards of the last 20 rounds, which
+confirms that the learned policies do not depend on exploration.
+
+% -----------------------------------------------------------------------------
+\thesisappendix{Derivation of Model Size and Communication Cost}{app:cost}
+% -----------------------------------------------------------------------------
+
+\paragraph{Model size.} The value network has an input layer with
+$L_{\mathrm{CBR}}+K$ inputs and 128 outputs, two hidden layers with 128 inputs and
+outputs, and an output layer with 128 inputs and $K$ outputs, each with a bias
+vector. Counting weights and biases,
+\[
+d_{w}(K)=128(L_{\mathrm{CBR}}+K)+128+2(128^{2}+128)+129K
+=33{,}152+128L_{\mathrm{CBR}}+257K .
+\]
+For $K=10$, $L_{\mathrm{CBR}}=\lfloor\log_{2}10\rfloor+1=\Lcbr{}$ and
+$d_{w}=\DwTen{}$.
+
+\paragraph{Uplink per client and round.} With 32-bit numbers, a \FASCIA{} client
+uploads $4d_{w}$ bytes, i.e., about \ModelKB{}~kB. A CTDE manager uploads its $T=20$
+new transitions; a transition contains the state and the next state
+($2(L_{\mathrm{CBR}}+K)$ numbers), the action, the reward and the terminal flag,
+i.e., \TupleFloats{} numbers, so the upload is $20\cdot\TupleFloats{}\cdot4$ bytes,
+about \CTDEUploadKB{}~kB. The ratio is about \UploadRatio{}.
+
+\paragraph{Downlink.} Both schemes broadcast the model, $4d_{w}$ bytes per manager
+and round.
+
+\paragraph{Reduction options.} Quantizing the update to 8 bits divides the uplink by
+four; aggregating every $q$ rounds divides it by $q$; both could be combined with the
+proximal term, whose effect on drift would have to be re-evaluated.
+
+% -----------------------------------------------------------------------------
+\thesisappendix{Publications}{app:publications}
+% -----------------------------------------------------------------------------
+
+The following manuscript is based on the research described in this thesis:
+
+\begin{itemize}
+\item T. Baziza Paz, Y. Cohen, and K. Cohen, ``Federated Agentic AI for
+Interference-Aware Adaptive Spectrum Coordination,'' submitted to the
+\emph{IEEE Journal on Selected Areas in Communications}, special issue on Agentic
+AI for Intelligent Networks, 2026.
+\end{itemize}
+
+All figures and tables of this thesis were regenerated directly from the stored
+evaluation records. The values reported here are the measured values; where the
+presentation in the submitted manuscript differs, the values in this thesis take
+precedence.

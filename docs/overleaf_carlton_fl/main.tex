@@ -1,7 +1,10 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-%  CARLTON FL: Federated Deep Reinforcement Learning for Distributed Channel
-%  Allocation in Cognitive Interference Networks
-%  Compile with: pdflatex (twice)
+%  Federated Agentic AI for Interference-Aware Adaptive Spectrum Coordination
+%  (FASCIA) -- LaTeX source of the manuscript submitted to the IEEE JSAC call
+%  for papers "Agentic AI for Intelligent Networks".
+%
+%  This source mirrors the submitted PDF archived in
+%  docs/submitted/Ba_Co_Co_JSAC_Agentic_AI.pdf. Compile with pdfLaTeX + BibTeX.
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \documentclass[journal]{IEEEtran}
 
@@ -14,74 +17,61 @@
 \usepackage{url}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
+\usepackage{cite}
 \usepackage[hidelinks]{hyperref}
 
 \graphicspath{{figs/}}
 
 \newcommand{\CARLTON}{\textsc{Carlton}}
-\newcommand{\OURS}{\textsc{Carlton\,FL}}
+\newcommand{\FASCIA}{FASCIA}
+\newcommand{\FASCIAFA}{FASCIA-FA}
+\newcommand{\FASCIAFP}{FASCIA-FP}
 \newcommand{\FedAvg}{\textsc{FedAvg}}
 \newcommand{\FedProx}{\textsc{FedProx}}
 
 \begin{document}
 
-\title{\textsc{Carlton FL}: Federated Deep Reinforcement Learning for\\
-Distributed Channel Allocation in Cognitive\\
-Interference Networks}
+\title{Federated Agentic AI for Interference-Aware\\
+Adaptive Spectrum Coordination}
 
-\author{Tomer~Baziza,
-        Yaniv~Cohen,
-        and~Kobi~Cohen,~\IEEEmembership{Senior Member,~IEEE}%
-\thanks{T.~Baziza is with the School of Electrical and Computer Engineering,
-Ben-Gurion University of the Negev, Beer-Sheva 8410501, Israel.}%
-\thanks{Y.~Cohen is a research assistant with the School of Electrical and
-Computer Engineering, Ben-Gurion University of the Negev.}%
-\thanks{K.~Cohen is with the School of Electrical and Computer Engineering,
-Ben-Gurion University of the Negev (corresponding author:
-\texttt{yakovsec@bgu.ac.il}).}}
+\author{Tomer~Baziza~Paz, Yaniv~Cohen, and~Kobi~Cohen~(Senior~Member,~IEEE)%
+\thanks{T.~Baziza~Paz and K.~Cohen are with the School of Electrical and
+Computer Engineering, Ben-Gurion University of the Negev, Beer-Sheva 8410501,
+Israel.}%
+\thanks{Y.~Cohen is a Senior AI Researcher with General Motors Israel Ltd.}%
+\thanks{Corresponding author: K.~Cohen, email: yakovsec@bgu.ac.il}}
 
 \maketitle
 
 %==============================================================================
 \begin{abstract}
-%------------------------------------------------------------------------------
-We consider distributed dynamic channel allocation (DCA) in cognitive
-interference networks, where a shared band is divided into $K$ non-orthogonal
-channels and inter-carrier interference (ICI) couples the decisions of
-spatially overlapping networks. The task is closed-loop and multi-agent:
-each network manager must perceive local SINR quality, retain experience over
-time, and select channels under partial observability, while coordinating with
-peers that may not share raw sensing data. State-of-the-art deep reinforcement
-learning (DRL) solutions for this setting operate under the \emph{centralized
-training with decentralized execution} (CTDE) paradigm of
-\CARLTON{}~\cite{cohen2024carlton}: although execution is distributed,
-training requires every network to export its raw sensing history to a shared
-replay memory and concentrates all gradient computation on a single learner.
-We propose \OURS{}, a federated DRL framework that removes the centralized
-learner. Each network manager acts as a federated client that owns a private,
-persistent replay buffer (agent memory), performs $E$ local update steps of a
-target-network-free mellowmax value learner, and uploads only model
-parameters, which a server aggregates by \FedAvg{} or \FedProx{}. We identify
-three sources of statistical heterogeneity specific to federated DRL for
-DCA---topological asymmetry, policy-induced non-stationarity, and inter-agent
-coupling---and show that the \FedProx{} proximal term keeps long local phases
-stable under them. On the operational channel-quality metrics of the
-centralized state of the art, evaluated over $420$ games per method, the
-PyTorch CTDE baseline (\CARLTON{}) remains slightly ahead: all-sample
-composite $\mathbb{E}[(\mathrm{CQ}+\min\mathrm{CQ})/2]$ of $0.909$ versus
-$0.905$ for \FedProx{} and $0.902$ for \FedAvg{}, with weighted scores near
-$0.931$ for all three. In-sample ($N\leq 7$) the gap shrinks to within metric
-resolution ($0.983$ CTDE, $0.982$ \FedAvg{}, $0.978$ \FedProx{}). Thus
-federation does \emph{not} outperform CTDE; it trades a thin margin for a
-strictly stronger privacy constraint in which raw sensing data never leave the
-network that produced them.
+Emerging intelligent wireless networks increasingly rely on autonomous AI agents
+to adapt spectrum usage to dynamic and heterogeneous operating conditions.
+However, collective learning is challenging when agents experience different
+local interference environments and cannot exchange raw observations due to
+communication-overhead and privacy constraints. We propose Federated Agentic
+Spectrum Coordination with Interference Awareness (\FASCIA{}), a federated
+multi-agent deep reinforcement learning framework for adaptive spectrum
+coordination. In \FASCIA{}, each network manager acts as an autonomous AI agent
+that perceives its local interference environment, accumulates experience in a
+persistent local memory, and learns an adaptive spectrum coordination policy
+through local interactions. Coordination among agents is achieved through
+periodic federated aggregation of locally trained models, without exchanging raw
+sensing data or experience. Since spectrum decisions made by one agent alter the
+environments observed by others, local learning is inherently heterogeneous and
+coupled. \FASCIA{} employs proximal regularization to mitigate the resulting
+model drift and explicitly accounts for inter-carrier interference arising from
+partially overlapping channels. \FASCIA{} is the first federated agentic AI
+framework to address this challenging interference-coupled spectrum
+coordination setting. Extensive simulations demonstrate that \FASCIA{} achieves
+performance close to the centralized benchmark while avoiding raw-experience
+exchange and maintaining effectiveness across heterogeneous network
+configurations.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Agentic AI, multi-agent deep reinforcement learning, federated learning,
-distributed dynamic channel allocation (DCA), privacy-preserving edge
-intelligence, cognitive interference networks, inter-carrier interference
-(ICI), SINR-aware resource management.
+Agentic AI, deep reinforcement learning (DRL), federated learning (FL),
+spectrum coordination, inter-carrier interference (ICI).
 \end{IEEEkeywords}
 
 %==============================================================================
@@ -89,285 +79,395 @@ intelligence, cognitive interference networks, inter-carrier interference
 \label{sec:intro}
 %==============================================================================
 
-\IEEEPARstart{T}{he} growing demand for wireless connectivity, together with
-spectrum scarcity, has made \emph{dynamic channel allocation} (DCA) a central
-mechanism in emerging cognitive communication systems. In the 6G edge regime,
-independently managed networks must operate as closed-loop agents: they
-perceive local spectrum quality, retain operational memory across time, reason
-about channel decisions under uncertainty, and coordinate with neighbors under
-strict latency and privacy constraints---capabilities that go beyond isolated
-prediction or one-shot optimization. In contrast to static allocation, DCA lets
-every network revise its operating channel in response to the interference it
-currently experiences. The mechanism is relevant across cognitive radio
-networks, 6G in-X sub-networks, vehicular ad-hoc networks, wireless sensor and
-IoT networks, and wireless mesh networks---all characterized by dense
-coexistence of independently managed networks within a shared
-band~\cite{cohen2024carlton}.
-
-Most existing formulations simplify the problem by assuming perfectly
-orthogonal channels, so that interference occurs only between networks
-occupying the \emph{same} channel. This assumption rarely holds in practice.
-Spectral leakage and hardware imperfections produce \emph{inter-carrier
-interference} (ICI), and partially overlapping channels measurably affect
-network performance~\cite{mishra2006overlapped}. Once orthogonality is dropped,
-a channel is interfered with not only by co-channel transmissions but also, to
-a degree decaying with spectral distance, by every neighboring channel. The
-resulting coupling is continuous rather than binary, varies over the network
-graph with geographic distance, and inflates the search space to the point
-where classical allocation algorithms become inefficient.
-
-Four properties make distributed DCA under ICI particularly difficult. First,
-each network manager observes only its own sensing measurements and therefore
-holds a strictly partial view of the global interference state, placing the
-problem in the class of partially observable Markov decision processes.
-Second, the environment is non-stationary: when one manager switches channel,
-the observation and reward distributions of all of its neighbors change
-simultaneously. Third, the optimal joint assignment generalizes graph coloring
-to weighted, non-binary interference and is
-intractable~\cite{blum2003metaheuristics}; it cannot be recomputed centrally at
-the timescale on which topologies evolve. Fourth, spectrum mobility is itself
-costly, since every reallocation interrupts service, so a useful policy must
-converge quickly and then remain stable.
+The growing demand for wireless connectivity, coupled with spectrum scarcity and
+the increasing density of independently managed wireless networks, is driving a
+transition toward more autonomous and adaptive spectrum coordination. This trend
+is particularly pronounced in emerging 6G edge environments, where multiple
+networks may coexist within a shared spectrum band while experiencing rapidly
+changing traffic, topology, and interference conditions. Effective operation in
+such environments requires more than static resource allocation or one-shot
+optimization. Network managers must continuously observe their local wireless
+environment, learn from previous interactions, adapt their spectrum decisions to
+changing conditions, and coordinate their behavior with other networks.
+Adaptive spectrum coordination (ASC) captures this closed-loop decision-making
+process, in which independently managed networks dynamically select and revise
+their spectrum usage according to evolving interference conditions. Dynamic
+channel allocation constitutes one important realization of ASC. Such adaptive
+spectrum management is relevant to cognitive radio networks, 6G in-X
+subnetworks, vehicular ad-hoc networks, wireless sensor and IoT networks, and
+wireless mesh networks, where independently managed networks must efficiently
+coexist over shared spectrum resources~\cite{liu2012cooperative,wang2021decentralized,adeogun2022multi,du2022multi,cohen2024carlton}.
 
 %------------------------------------------------------------------------------
-\subsection{DRL Algorithms for DCA}
-\label{subsec:intro_related}
+\subsection{Challenges of Agentic Interference-Coupled Adaptive Spectrum
+Coordination}
+\label{subsec:intro_challenges}
 %------------------------------------------------------------------------------
 
-Multi-agent DRL is an attractive framework for DCA precisely because it
-requires no explicit model of the interference environment: agents learn a
-channel-selection policy directly from interaction and implicitly discover the
-spatial reuse structure of the network. Following the early multi-user DRL work
-of Naparstek and Cohen~\cite{naparstek2019deep}, a substantial line of research
-has applied deep $Q$-learning and its variants to spectrum
-access~\cite{adeogun2023distributed,kaur2023deep,du2022multi}. The current
-state of the art for the SINR-aware setting considered here is
-\CARLTON{}~\cite{cohen2024carlton}, which reports gains of roughly $45\%$ over
-a random-agent benchmark~\cite{cohen2017distributed} and $20\%$ over the
-Jamming Avoidance Response (JAR) heuristic used
-in~\cite{cohen2024carlton}, outperforms the DRL baselines
-MADDQN-DCA~\cite{adeogun2023distributed} and IDSA~\cite{kaur2023deep}, and
-comes within about $2.5\%$ of a centralized graph-coloring upper bound. It is
-the benchmark against which we position our framework; our goal is a
-privacy-preserving federated counterpart that approaches---not
-exceeds---this CTDE reference.
+A fundamental challenge in ASC is that spectrum interactions are considerably
+more complex than those captured by conventional orthogonal-channel models. Many
+existing formulations assume perfectly orthogonal channels and therefore model
+interference primarily between networks selecting the same channel. In practical
+wireless systems, however, spectral leakage, imperfect filtering, and other
+hardware limitations give rise to inter-carrier interference (ICI), such that
+transmissions over partially overlapping channels can significantly affect one
+another~\cite{mishra2006overlapped}. Consequently, the interference experienced
+by a network depends not only on co-channel transmissions but also on activity
+over neighboring channels, with the impact generally decreasing with spectral
+separation. Spectrum decisions therefore become interference-coupled: the effect
+of a local decision depends jointly on spectral separation, network topology,
+and the simultaneous decisions of other networks. This weighted, non-binary
+interference structure makes adaptive coordination substantially more
+challenging than conventional allocation under ideal channel orthogonality.
 
-What all of these methods share---and what this paper targets---is their
-\emph{training} architecture. Although the learned policies execute in a fully
-distributed manner, with no controller and no message exchange between networks
-at test time, they are trained under the CTDE paradigm, illustrated in
-Fig.~\ref{fig:paradigms}(a): during an episode each network manager $n$ writes
-its transitions into a small local memory $\mathcal{D}^{n}$ holding its $T$
-decision points; at the end of the episode every $\mathcal{D}^{n}$ is flushed
-into a global replay memory (GRM) of capacity $S_{z}$, and one central learner
-draws mini-batches from the GRM and performs all gradient updates. The local
-buffers are mere staging areas; the learning signal is entirely centralized.
+The problem becomes even more challenging when spectrum coordination must be
+learned autonomously and executed in a distributed manner. Each network manager
+(i.e., agent) has access primarily to its own sensing information and therefore
+possesses only a partial view of the global interference state, yielding a
+partially observable decision-making
+problem~\cite{adeogun2022multi,naparstek2018deep,kaur2023deep}. Moreover, the
+environment experienced by each network is inherently non-stationary: whenever
+one network modifies its spectrum usage, it changes the interference observed by
+other networks and consequently affects their observations, rewards, and
+subsequent decisions. Thus, the agents do not learn in isolated environments;
+rather, their local learning processes are intrinsically coupled through the
+shared wireless medium~\cite{du2022multi,adeogun2023distributed}. At the same
+time, computing the optimal joint spectrum assignment generalizes graph coloring
+to weighted, non-binary interference and is computationally
+intractable~\cite{blum2003metaheuristics}, making repeated centralized
+optimization unsuitable for rapidly evolving network conditions. Finally,
+adaptation itself incurs a cost, since frequent channel changes interrupt
+ongoing communication and increase spectrum mobility. Hence, an effective ASC
+policy must react rapidly to changing interference conditions while minimizing
+unnecessary spectrum mobility.
 
-This imposes three limitations that are decisive in practice. \emph{Privacy and
-data sovereignty}: every transition contains the agent's quality vector, which
-encodes fine-grained information about its spectral environment, its
-interference neighborhood, and---by implication---its physical location, its
-number of active users, and its traffic behavior; exporting it is unacceptable
-when the participating networks belong to competing operators, distinct
-tactical units, or different regulatory domains. \emph{Computational
-centralization}: all gradient computation is performed by one node, which
-becomes both a scalability bottleneck and a single point of failure, while the
-network managers---which the system model already assumes to be capable
-computing nodes---remain idle. \emph{Deployment realism}: independently
-operated networks rarely accept a common trusted training authority. There is a
-genuine tension here, since the case for distributed DCA is made precisely on
-the grounds of communication overhead and computational
-complexity~\cite{cohen2024carlton}, yet those same costs reappear in the
-training phase.
+Beyond these decision-making challenges, enabling collective learning among
+autonomous network managers introduces additional communication and privacy
+concerns. Centralized learning architectures may require locally collected
+sensing observations and interaction experiences to be transferred to a central
+entity, resulting in considerable communication overhead and exposing
+potentially sensitive operational
+information~\cite{niknam2020federated,lim2020federated,chen2021joint}. These
+limitations become increasingly important as the number of autonomous networks
+grows and their local operating conditions become more
+heterogeneous~\cite{kairouz2021advances,li2020fedprox}. An effective learning
+architecture should therefore allow individual network managers to learn
+continuously from their local interactions while benefiting from knowledge
+acquired across the network, without requiring the exchange of raw sensing
+observations or interaction experiences.
 
-Federated learning~\cite{mcmahan2017fedavg,kairouz2021advances} is the natural
-answer, but transplanting it into multi-agent DRL for DCA is not mechanical.
-In supervised federated learning the client datasets are fixed and non-IID only
-through their label distributions. Here each client \emph{generates} its own
-data with the policy it is currently learning, inside an environment whose
-other occupants are the remaining clients. The heterogeneity is consequently
-structural, non-stationary, and coupled---the regime in which plain parameter
-averaging is known to be fragile.
+%------------------------------------------------------------------------------
+\subsection{Federated Agentic AI under Interference Coupling}
+\label{subsec:intro_fedagentic}
+%------------------------------------------------------------------------------
+
+Federated Agentic AI provides a natural framework for realizing this form of
+distributed intelligence. Rather than centralizing the experience collected
+throughout the network, autonomous AI agents can maintain and learn from their
+local observations and interaction histories while periodically sharing learned
+model information to support collective
+adaptation~\cite{niknam2020federated,lim2020federated,mcmahan2017fedavg}. This
+paradigm combines the closed-loop autonomy required for ASC with distributed
+knowledge sharing, allowing agents to adapt locally while coordinating their
+learning at the network level. Importantly, however, applying federated learning
+to interference-coupled wireless networks introduces challenges that differ from
+conventional federated settings: local environments are heterogeneous, and the
+experience acquired by each agent depends not only on its own spectrum decisions
+but also on the decisions of neighboring agents through their shared
+interference environment~\cite{du2022multi,adeogun2023distributed,li2020fedprox}.
+
+Operating effectively under these conditions requires each agent to build its
+decisions from limited local information while retaining sufficient experience
+to learn the longer-term consequences of its actions. A network manager does not
+observe the underlying interference field directly. Instead, its users sense
+local channel conditions and report highly compressed indicators of whether
+their SINR satisfies the required QoS level. The manager aggregates these
+reports into a local quality representation that guides its spectrum decisions
+(Section~\ref{subsec:model_objective}). This representation is intentionally
+compact, but necessarily provides only a partial view of the shared wireless
+environment. Moreover, the information available to different managers is
+inherently heterogeneous, since their observations depend on their local
+topology, interference conditions, and served
+users~\cite{adeogun2022multi,naparstek2018deep}.
+
+Learning from such observations requires experience to be accumulated over time.
+The consequence of a spectrum decision may extend beyond its immediate effect: a
+channel change modifies the interference experienced by neighboring networks,
+which may subsequently adapt their own decisions and thereby alter the
+environment observed by the original agent. A single interaction therefore
+provides only limited information about the longer-term value of a spectrum
+decision. Rather than pooling these interactions in a centralized replay memory,
+the federated setting considered in this work allows each agent to maintain a
+persistent local memory of its own experience. This design keeps raw
+observations, actions, and rewards at their originating networks while allowing
+agents to continually refine their local decision
+policies~\cite{zhuo2019federated,qi2021federated}.
+
+The resulting learning problem is particularly demanding because value
+estimation must remain effective under partial observability and
+interference-coupled local experience. To support stable local learning, we
+employ a target-network-free Mellowmax value learner
+(Section~\ref{subsec:method_drl}). Its non-expansion backup operator provides a
+stable basis for extended phases of local model updates, which become especially
+important when communication with the federating entity is intentionally
+infrequent~\cite{kim2019deepmellow,asadi2017alternative}.
+
+Local adaptation alone, however, cannot provide effective spectrum coordination.
+The knowledge acquired independently by the agents must be combined so that
+their policies capture the interference and spatial-reuse relationships that
+extend beyond any single agent's observations. In the proposed federated
+architecture, this coordination is achieved during training through periodic
+aggregation of locally learned model parameters, rather than through the
+exchange of raw sensing measurements or interaction
+experiences~\cite{li2020fedprox,mcmahan2017fedavg}. At execution time, each
+network manager acts autonomously using only its locally available information,
+without requiring message exchange with neighboring agents or a centralized
+controller.
+
+This architecture creates a fundamental tension between local learning and
+global coordination. Increasing the number of local updates between aggregation
+rounds reduces the frequency of model exchange and allows agents to exploit
+their persistent local experience, but it also increases the risk that their
+models drift apart as they learn from heterogeneous and interference-coupled
+local experience. Conversely, frequent aggregation can improve alignment among
+agents at the cost of greater
+communication~\cite{kairouz2021advances,li2020fedprox,konecny2016communication}.
+The central challenge is therefore not merely to federate the learning process,
+but to preserve effective collective spectrum coordination when agents optimize
+over heterogeneous local experience that is coupled through interference.
+Addressing this challenge forms the basis for the \FASCIA{} framework developed
+in this paper.
 
 %------------------------------------------------------------------------------
 \subsection{Main Results}
-\label{subsec:intro_main}
+\label{subsec:intro_results}
 %------------------------------------------------------------------------------
 
-We develop \OURS{}, a federated DRL framework for SINR-aware distributed DCA
-under ICI, shown in Fig.~\ref{fig:paradigms}(b). The global replay memory is
-eliminated: each network manager is a federated client owning a
-\emph{persistent} private buffer, retained across episodes rather than flushed
-to a central store. A round proceeds in four phases---the server broadcasts
-$w^{t}$; each client plays one interaction episode; each client performs $E$
-local gradient steps on samples drawn exclusively from its own buffer; each
-client uploads only $w^{t+1}_{n}$, which the server aggregates. Raw experience
-never leaves the client, and once training terminates the server is no longer
-needed. Our contributions are as follows.
+Motivated by the challenges above, this work investigates how federated agentic
+AI can enable effective adaptive spectrum coordination when autonomous network
+managers learn from heterogeneous local experience while remaining coupled
+through a shared interference environment. The objective is to retain the
+benefits of collective learning without requiring centralized collection of raw
+sensing observations or interaction histories, while accounting for the partial
+observability, interference coupling, and communication constraints inherent to
+distributed wireless operation. The main contributions and results of this work
+are summarized as follows.
 
-\textbf{C1. A federated DRL framework for SINR-aware DCA under ICI.} To the
-best of our knowledge, this is the first federated reinforcement learning
-framework for distributed channel allocation in cognitive interference networks
-with non-orthogonal channels. We show that the episodic transfer of experience
-into a global replay memory---the mechanism on which the centralized state of
-the art relies---can be replaced by persistent per-agent buffers with
-parameter-level aggregation, without altering the observation space, the action
-space, or the message-free execution phase. We release a complete open-source
-implementation together with a faithful reproduction of the centralized
-baseline, so that the two paradigms differ only in how learning is coordinated.
+\emph{1) Federated Agentic AI Framework for Interference-Coupled ASC:} We
+formulate a challenging federated agentic AI setting for ASC, in which
+autonomous network managers learn and act based on partial local SINR
+observations while interacting through a shared interference environment.
+Unlike conventional federated learning settings, the agents do not interact with
+isolated local environments. Their operating conditions are heterogeneous, and
+the SINR observations available to each agent depend jointly on its own spectrum
+decisions and those of neighboring agents. Consequently, the local experiences
+used for learning are intrinsically coupled through the shared wireless medium.
+At the same time, collecting raw sensing observations and interaction histories
+at a central entity is undesirable due to communication overhead and privacy
+concerns. The resulting framework therefore requires agents to learn from
+heterogeneous and interference-coupled local experience, benefit from collective
+knowledge while limiting information exchange, and ultimately execute their
+spectrum decisions autonomously. To the best of our knowledge, this is the first
+federated agentic AI framework to address this challenging interference-coupled
+spectrum coordination setting.
 
-\textbf{C2. Taming non-IID multi-agent experience with \FedProx{}.} We
-characterize three sources of statistical heterogeneity specific to federated
-DRL for DCA---topological and load asymmetry across agents, policy-induced
-non-stationarity of each local buffer, and inter-agent coupling of the local
-objectives---and show that together they make client drift the dominant failure
-mode when the number of local steps is large. We adopt the \FedProx{} proximal
-objective and conduct a systematic sweep over the local-epoch count $E$ and the
-proximal coefficient $\mu$, identifying $E^{\star}=10$ and $\mu^{\star}=0.01$
-as the configuration that best balances communication efficiency against
-stability.
+\emph{2) Algorithm Development for Coupled and Heterogeneous Learning:} To
+address this setting, we develop \FASCIA{} (Federated Agentic Spectrum
+Coordination with Interference Awareness), a federated multi-agent DRL algorithm
+tailored to the distinctive learning dynamics of interference-coupled ASC. Each
+agent continuously accumulates its locally acquired experience in a persistent
+replay buffer, retained across interaction episodes, and employs a
+target-network-free Mellowmax value learner to derive its spectrum-coordination
+policy under partial observability. At each federated round, agents perform $E$
+local learning updates using exclusively their own accumulated experience and
+periodically exchange only their learned model parameters for global
+aggregation; raw observations, actions, rewards, and transition tuples remain
+local. This design eliminates the need for centralized experience pooling while
+allowing agents to benefit from knowledge acquired across the network.
 
-\textbf{C3. Privacy-preserving training that remains competitive with---but
-does not surpass---CTDE.}
-All SINR measurements, quality vectors, user counts, and transition tuples
-remain in the network that generated them; only model parameters cross the
-network boundary, and the training computation is distributed across the
-network managers. Federated clients train under a stricter information
-constraint ($\rho=1$, no social term) than \CARLTON{} ($\rho=0.7$). On the
-primary channel-quality metrics over $420$ games, PyTorch CTDE leads slightly
-(all-sample composite $0.909$, in-sample $0.983$) while \FedProx{} /
-\FedAvg{} attain $0.905$ / $0.902$ all-sample and $0.978$ / $0.982$
-in-sample. The DeepMellow training reward is reported only as a learning
-diagnostic; the claim of this paper is competitiveness under privacy, not
-superiority over \CARLTON{}.
+The local learning problems, however, can differ substantially across network
+topologies, loads, user populations, and interference conditions. Moreover, the
+experience collected by different agents is not independent: the SINR
+measurements and rewards observed by one agent depend on the spectrum decisions
+of neighboring agents through inter-network interference. Consequently,
+prolonged local optimization over heterogeneous and interference-coupled
+experience can drive the locally learned models in different directions,
+resulting in substantial model drift and degrading collective learning. To
+mitigate this effect, \FASCIA{} incorporates proximal regularization into the
+federated optimization to penalize excessive deviation of locally updated models
+from the global model. We further investigate the effect of the number of local
+updates $E$ on coordination performance under heterogeneous and
+interference-coupled local experience. The resulting algorithm supports
+collective learning during training while enabling each network manager to
+execute its learned spectrum policy autonomously and without inter-agent message
+exchange after training.
 
-\textbf{C4. Agentic multi-agent DCA with private memory and
-communication-efficient coordination.}
-We cast each network manager as an autonomous agent with the four closed-loop
-capabilities required for intelligent networks: \emph{perception} of
-wideband BSINR/quality vectors, \emph{memory} via a persistent private replay
-buffer retained across episodes, \emph{reasoning} via a mellowmax value policy
-under partial observability, and \emph{coordination} via parameter-only
-federation rather than raw experience pooling. This yields a trustworthy,
-privacy-preserving form of multi-agent edge intelligence for SINR-aware
-resource management, aligned with communication-efficient distributed learning
-under non-IID local experience.
+\emph{3) Comprehensive Performance Evaluation:} We conduct an extensive
+simulation study across heterogeneous network configurations, interference
+conditions, and deployment scales to evaluate both the spectrum-coordination
+performance and the learning behavior of \FASCIA{}. The results demonstrate that
+\FASCIA{} achieves performance close to the centralized benchmark despite
+relying on partial local observations and without centrally pooling raw
+interaction experience. We further compare alternative federated aggregation
+strategies and evaluate the effect of the number of local updates on learning
+behavior and coordination performance. The results show that \FASCIA{}
+maintains strong performance across heterogeneous and interference-coupled
+operating conditions and generalizes effectively to network configurations
+beyond those encountered during training. Overall, the experiments demonstrate
+that effective collective spectrum coordination can be achieved through
+federated agentic learning while keeping raw network experience local and
+retaining autonomous, message-free execution.
+
+\emph{4) Open-Source Implementation:} To facilitate reproducibility and further
+research, we make the implementation of \FASCIA{}, together with the simulation
+and evaluation environment, publicly available as open-source code
+at~\cite{baziza2026code}. The released code provides the training and evaluation
+pipeline required to reproduce the reported results and offers the research
+community a platform for further investigation of federated agentic AI,
+multi-agent learning, and adaptive spectrum coordination in interference-coupled
+wireless networks.
+
+%------------------------------------------------------------------------------
+\subsection{Related Work}
+\label{subsec:intro_related}
+%------------------------------------------------------------------------------
+
+\begin{table*}[!t]
+\centering
+\caption{Comparison with representative learning-based spectrum and wireless
+resource coordination approaches.}
+\label{tab:related}
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Work} & \textbf{Distributed} & \textbf{Federated} &
+\textbf{Experience} & \textbf{ICI-} & \textbf{Spectrum-mobility} &
+\textbf{Training} \\
+ & \textbf{execution} & \textbf{learning} & \textbf{remains local} &
+\textbf{aware} & \textbf{awareness} & \textbf{paradigm} \\
+\midrule
+QDSA~\cite{naparstek2019deep} & Yes & No & No & No & No & Centralized DQN \\
+MADDQN-DCA~\cite{adeogun2023distributed} & Yes & No & No & No & No &
+Multi-agent DDQN \\
+IDSA~\cite{kaur2023deep} & Yes & No & No & No & No & Deep recurrent RL \\
+MARL-RM~\cite{du2022multi} & Yes & No & No & No & No & Multi-agent RL \\
+\CARLTON{}~\cite{cohen2024carlton} & Yes & No & No & Yes & Yes & CTDE \\
+FRL-V2X~\cite{xu2024federated} & Yes & Yes & Yes & No & No & Federated RL \\
+FeDRL-D2D~\cite{noman2024fedrl} & Yes & Yes & Yes & No & No &
+Federated DDQN \\
+\textbf{\FASCIA{} (this work)} & \textbf{Yes} & \textbf{Yes} & \textbf{Yes} &
+\textbf{Yes} & \textbf{Yes} & \textbf{Federated Mellowmax DRL} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Learning-based spectrum coordination has been extensively studied using
+multi-armed bandits (MABs), restless MABs (RMABs), game-theoretic methods, and,
+more recently, deep reinforcement learning (DRL). Representative MAB/RMAB
+approaches include~\cite{liu2012cooperative,wang2021decentralized,tekin2012online,liu2013learning,nayyar2016regret,avner2016multi,bistritz2018distributed,gafni2020learning,gafni2022learning},
+while distributed spectrum-learning and access mechanisms have also been
+developed using stable matching and game-theoretic
+optimization~\cite{leshem2012multichannel,gafni2022distributed,cohen2013game,cohen2016distributed,cohen2017distributed,malachi2020queue}.
+DRL and multi-agent RL (MARL) subsequently enabled spectrum policies to be
+learned directly from
+interaction~\cite{adeogun2022multi,du2022multi,naparstek2018deep,kaur2023deep,adeogun2023distributed,naparstek2017deep,bokobza2023deep}.
+In particular, \CARLTON{}~\cite{cohen2024carlton} developed a
+centralized-training-with-decentralized-execution (CTDE)-based MARL framework for
+distributed channel allocation under partially overlapping channels and
+inter-carrier interference. These works establish the effectiveness of
+learning-based spectrum adaptation, but the training of high-performance MARL
+policies commonly relies on centrally collected experience or centralized
+learning.
+
+Federated learning (FL) provides an alternative approach in which clients train
+locally and periodically aggregate model information without centrally pooling
+their raw data. \FedAvg{}~\cite{mcmahan2017fedavg} established the standard
+federated averaging paradigm, while subsequent work studied communication
+efficiency and learning under heterogeneous client
+data~\cite{kairouz2021advances,konecny2016communication}. In particular,
+\FedProx{}~\cite{li2020fedprox} penalizes excessive local deviation from the
+global model, while SCAFFOLD~\cite{karimireddy2020scaffold} uses control
+variates to reduce client drift. FL has also been widely investigated for
+wireless and edge
+intelligence~\cite{niknam2020federated,lim2020federated,chen2021joint,park2019wireless}.
+Federated reinforcement learning extends this idea to agents that generate their
+own experience through interaction~\cite{zhuo2019federated,qi2021federated},
+with recent applications to wireless resource allocation in V2X and D2D-assisted
+networks~\cite{xu2024federated,noman2024fedrl}. Unlike conventional FRL settings
+in which clients typically learn from distinct local environments, the network
+managers considered here interact through the same wireless medium: the SINR
+measurements and rewards observed by one agent depend directly on the spectrum
+decisions of neighboring agents. Hence, the local learning experiences are not
+only heterogeneous but also intrinsically interference-coupled.
+
+More recently, agentic AI has emerged as a framework for autonomous and
+closed-loop operation of next-generation wireless networks, including AI-native
+RAN control, autonomous network management, and multi-agent network
+optimization~\cite{elkael2025agentran,ameur2026llm}. Of particular relevance,
+recent work has explicitly investigated federated agentic AI for wireless
+networks~\cite{cai2026federated}, illustrating how federated learning can
+support distributed agentic intelligence without centralizing raw local data.
+These emerging studies, however, do not address the interference-coupled
+adaptive spectrum coordination problem considered here, where the actions of one
+autonomous network manager directly affect the observations and learning
+experience of the others. \FASCIA{} addresses this intersection through
+federated multi-agent DRL with persistent local experience, model-level
+coordination, and explicit treatment of inter-carrier interference.
+
+Table~\ref{tab:related} positions \FASCIA{} against the most closely related
+representative learning-based approaches for spectrum and wireless resource
+coordination. The comparison considers distributed execution, federated
+learning, explicit awareness of ICI between partially overlapping or adjacent
+channels, whether raw interaction experience remains local rather than being
+transferred to a centralized learner, and spectrum-mobility awareness, i.e.,
+whether unnecessary channel changes are explicitly considered by the learning or
+decision mechanism. As shown in Table~\ref{tab:related}, existing approaches
+capture different subsets of these properties. In particular, \CARLTON{}
+considers ICI and spectrum mobility but relies on centralized training, whereas
+recent federated RL approaches enable distributed learning with local
+experience but do not explicitly address ICI between partially overlapping
+channels or unnecessary spectrum mobility. To the best of our knowledge,
+\FASCIA{} is the first federated agentic AI framework that jointly addresses
+these aspects for interference-coupled adaptive spectrum coordination.
+
+\begin{table}[!t]
+\centering
+\caption{Summary of the main notation.}
+\label{tab:notation}
+\footnotesize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} \\
+\midrule
+$N$, $\mathcal{N}^{n}$ & number of networks; network $n$ \\
+$M^{n}$, $M_{\max}$ & number of users in $\mathcal{N}^{n}$; maximum number \\
+$K$, $B$ & number of channels; per-channel bandwidth \\
+$c^{n}$ & operating channel of $\mathcal{N}^{n}$ \\
+$T(k,\tilde{k})$ & ICI attenuation between channels $k$ and $\tilde{k}$ \\
+$\mathrm{SINR}^{*}$ & minimum network-level QoS-SINR requirement \\
+$\mathrm{SINR}_{T}$ & SINR threshold used to construct $\mathrm{BSINR}$ \\
+$\mathrm{BSINR}^{n}_{j,k}$ & binary QoS report of user $j$ on channel $k$ \\
+$\mathrm{QV}^{n}$ & quality vector of $\mathcal{N}^{n}$ \\
+$s^{n}(\tau)$, $a^{n}(\tau)$ & state and action of agent $n$ at step $\tau$ \\
+$r_{p}$ & personal reward of the local agent \\
+$L_{\mathrm{CBR}}$ & number of bits in the channel binary representation \\
+$\mathcal{D}^{n}$, $S_{z}$ & local replay buffer of client $n$; buffer capacity \\
+$w$, $d_{w}$ & model parameters; number of model parameters \\
+$T$, $t$ & decision steps per episode; federated round index \\
+$E$, $b_{z}$ & local update steps per round; mini-batch size \\
+$\mathcal{C}_{t}$, $N_{t}$ & participating clients in round $t$; their number \\
+$F_{n}(w)$, $F(w)$ & local and global federated objectives \\
+$\mu$ & \FedProx{} proximal coefficient \\
+$\omega$ & mellowmax temperature \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 The remainder of this paper is organized as follows.
 Section~\ref{sec:model} formalizes the system model and the constrained DCA
 objective, and maps them onto a federated optimization problem.
-Section~\ref{sec:method} presents the \OURS{} algorithm.
+Section~\ref{sec:method} presents the \FASCIA{} algorithm.
 Section~\ref{sec:experiments} reports the experimental study, and
-Section~\ref{sec:conclusion} concludes.
-
-%------------------------------------------------------------------------------
-% FIGURE: CTDE vs FRL
-%------------------------------------------------------------------------------
-\begin{figure*}[!t]
-\centering
-\resizebox{0.92\textwidth}{!}{%
-\begin{tikzpicture}[
-  font=\small,
-  box/.style   = {rounded corners=2pt, draw=black!65, fill=white,
-                  minimum width=20mm, minimum height=8mm, align=center,
-                  inner sep=3pt},
-  agent/.style = {box, fill=blue!8, draw=blue!55},
-  serverc/.style= {box, fill=red!8, draw=red!60, minimum width=36mm},
-  serverf/.style= {box, fill=green!8, draw=green!55!black, minimum width=36mm},
-  bufc/.style  = {box, fill=red!6, draw=red!55, font=\scriptsize,
-                  minimum width=20mm, minimum height=7mm},
-  buff/.style  = {box, fill=orange!10, draw=orange!70!black, font=\scriptsize,
-                  minimum width=20mm, minimum height=7mm},
-  raw/.style   = {-{Latex[length=2mm]}, draw=red!70, thick},
-  wgt/.style   = {-{Latex[length=2mm]}, draw=green!45!black, thick},
-  bcast/.style = {-{Latex[length=2mm]}, draw=blue!65, thick, dashed},
-  loc/.style   = {{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, draw=black!55},
-  lbl/.style   = {font=\scriptsize, inner sep=1pt}
-]
-
-%%%%%%%%%%%%%%%%%%%%%%% (a) CENTRALIZED CTDE %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\begin{scope}
-  \node[serverc] (grm) at (0,0) {Global Replay Memory\\[-1pt]
-        {\scriptsize capacity $S_z=10^{5}$}};
-  \node[serverc, below=6mm of grm, fill=red!14] (learner)
-        {Central Learner\\[-1pt]{\scriptsize all $N_E$ gradient updates}};
-
-  \node[agent] (a1) at (-3.3,3.0) {NM $1$};
-  \node[agent] (a2) at ( 0.0,3.0) {NM $2$};
-  \node[agent] (a3) at ( 3.3,3.0) {NM $N$};
-  \node[lbl]   at (1.65,3.0) {$\cdots$};
-
-  \node[bufc, above=4mm of a1] (d1) {$\mathcal{D}^{1}$, $T{=}20$};
-  \node[bufc, above=4mm of a2] (d2) {$\mathcal{D}^{2}$, $T{=}20$};
-  \node[bufc, above=4mm of a3] (d3) {$\mathcal{D}^{N}$, $T{=}20$};
-  \draw[loc] (a1) -- (d1);  \draw[loc] (a2) -- (d2);  \draw[loc] (a3) -- (d3);
-  \node[lbl, red!70!black, above=1mm of d2] {staging only -- flushed every episode};
-
-  \draw[raw] (a1.south) -- node[lbl,left=1pt,pos=0.5]
-        {\textcolor{red!75!black}{raw $(s,a,r,s')$}} (grm.north west);
-  \draw[raw] (a2.south) -- (grm.north);
-  \draw[raw] (a3.south) -- (grm.north east);
-
-  \draw[loc, thick] (grm.south) -- node[lbl,right=1pt]
-        {\scriptsize mini-batches $b_z$} (learner.north);
-
-  \draw[bcast] (learner.west) -- ++(-2.2,0) |- (a1.west);
-  \draw[bcast] (learner.east) -- ++( 2.2,0) |- (a3.east);
-  \node[lbl, blue!65, below left=1mm and -3mm of a1.south west]
-        {broadcast $w$};
-
-  \node[font=\bfseries] at (0,-2.7) {(a) Centralized training (CTDE) -- state of the art};
-  \node[lbl, text width=68mm, align=center, red!70!black] at (0,-3.4)
-        {raw sensing data leaves every network~$\bullet$~single point of
-         failure~$\bullet$~all computation on one node};
-\end{scope}
-
-%%%%%%%%%%%%%%%%%%%%%%% (b) FEDERATED FRL %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
-\begin{scope}[xshift=108mm]
-  \node[serverf] (agg) at (0,0)
-        {Aggregation Server\\[-1pt]{\scriptsize \FedAvg{} / \FedProx{}}};
-  \node[below=1.5mm of agg, font=\scriptsize, align=center]
-        {$w^{t+1}=\sum_{k}\frac{n_k}{n}\,w_k^{t+1}$};
-
-  \node[agent] (b1) at (-3.3,3.0) {NM $1$};
-  \node[agent] (b2) at ( 0.0,3.0) {NM $2$};
-  \node[agent] (b3) at ( 3.3,3.0) {NM $N$};
-  \node[lbl]   at (1.65,3.0) {$\cdots$};
-
-  \node[buff, above=4mm of b1] (p1) {persistent $\mathcal{D}^{1}$};
-  \node[buff, above=4mm of b2] (p2) {persistent $\mathcal{D}^{2}$};
-  \node[buff, above=4mm of b3] (p3) {persistent $\mathcal{D}^{N}$};
-  \draw[loc, draw=orange!75!black] (b1) -- (p1);
-  \draw[loc, draw=orange!75!black] (b2) -- (p2);
-  \draw[loc, draw=orange!75!black] (b3) -- (p3);
-  \node[lbl, orange!70!black, above=1mm of p2]
-        {$E$ local steps -- experience never leaves the client};
-
-  \draw[wgt] (b1.south) -- node[lbl,left=1pt,pos=0.5]
-        {\textcolor{green!35!black}{$w_1^{t+1}$}} (agg.north west);
-  \draw[wgt] (b2.south) -- (agg.north);
-  \draw[wgt] (b3.south) -- (agg.north east);
-
-  \draw[bcast] (agg.west) -- ++(-2.2,0) |- (b1.west);
-  \draw[bcast] (agg.east) -- ++( 2.2,0) |- (b3.east);
-  \node[lbl, blue!65, below left=1mm and -3mm of b1.south west]
-        {broadcast $w^{t}$};
-
-  \node[font=\bfseries] at (0,-2.7) {(b) \OURS{} (proposed)};
-  \node[lbl, text width=68mm, align=center, green!35!black] at (0,-3.4)
-        {only parameters are exchanged~$\bullet$~computation distributed over
-         clients~$\bullet$~\FedProx{} limits client drift};
-\end{scope}
-
-\end{tikzpicture}}
-\caption{Training paradigms for distributed DCA. (a)~The centralized state of
-the art flushes the local memories $\mathcal{D}^{n}$ of all network managers
-(NM) into a global replay memory, from which a single learner performs every
-gradient update. (b)~In \OURS{} each NM keeps a \emph{persistent} private
-buffer, performs $E$ local updates on it, and uploads only parameters. The
-execution phase is message-free and identical in both cases.}
-\label{fig:paradigms}
-\end{figure*}
+Section~\ref{sec:conclusion} concludes the paper.
 
 %==============================================================================
 \section{System Model and Problem Formulation}
@@ -379,48 +479,23 @@ execution phase is message-free and identical in both cases.}
 \label{subsec:model_system}
 %------------------------------------------------------------------------------
 
-We consider $N$ coexisting wireless networks
-$\mathcal{N}=\{\mathcal{N}^{1},\dots,\mathcal{N}^{N}\}$, where
-$\mathcal{N}^{n}$ serves $M^{n}\in\{1,\dots,M_{\max}\}$ users. The total
-bandwidth is divided into $K$ equally sized channels of bandwidth $B$, indexed
-by $\mathcal{K}=\{1,\dots,K\}$ with carrier frequencies $\{f_{1},\dots,f_{K}\}$,
-and each network transmits on exactly one channel per time slot.
+We consider a shared-spectrum environment consisting of $N$ coexisting wireless
+networks, represented by $\mathcal{N}=\{\mathcal{N}^{1},\dots,\mathcal{N}^{N}\}$.
+Each network $\mathcal{N}^{n}$ serves $M^{n}$ users, where
+$M^{n}\in\{1,2,\dots,M_{\max}\}$ and $M_{\max}$ is the maximum number of users
+among the networks. The total available bandwidth is partitioned into $K$
+equal-sized overlapping channels of bandwidth $B$, indexed by
+$\mathcal{K}=\{1,2,\dots,K\}$. At each time slot, every network operates on a
+single channel.
 
-Crucially, the channels are \emph{not} orthogonal. Spectral leakage and
-practical filter roll-off cause every transmission to deposit energy in
-neighboring channels, so a network operating on channel $\tilde{k}$ interferes
-with a receiver tuned to $k$ by an amount that decays with the spectral
-distance $|k-\tilde{k}|$ rather than vanishing for $k\neq\tilde{k}$
-(Fig.~\ref{fig:channels}). The residual coupling is captured by an attenuation
-function $T(k,\tilde{k})$, listed in Table~\ref{tab:attenuation}, which decays
-with the spectral distance $|k-\tilde{k}|$ and saturates beyond four channels
-of separation. This turns allocation into a
-weighted rather than binary conflict problem and substantially enlarges the
-search space. Throughout we write $(\cdot)^{\,l,n}_{\,m,j,k}$ for a quantity
-associated with the user pair $m\in\mathcal{N}^{l}$, $j\in\mathcal{N}^{n}$ on
-channel $k$; intra-network interference is assumed resolved by the medium
-access control scheduler.
-
-\begin{table}[!t]
-\centering
-\caption{Attenuation $T(k,\tilde{k})$ with respect to spectral distance, where
-$f_{k}$ and $f_{\tilde{k}}$ are the carrier frequencies of channels $k$ and
-$\tilde{k}$, respectively~\cite{goldsmith2005wireless}.}
-\label{tab:attenuation}
-\begin{tabular}{@{}lc@{}}
-\toprule
-\textbf{Spectral distance $|k-\tilde{k}|$} & \textbf{Attenuation (dBm)} \\
-\midrule
-$0$ & $0$ \\
-$1$ & $20$ \\
-$2$ & $40$ \\
-$3$ & $50$ \\
-$4$ & $60$ \\
-$\geq 5$ and $|f_{k}-f_{\tilde{k}}|/f_{k}\leq 0.05$ & $95$ \\
-else & $110$ \\
-\bottomrule
-\end{tabular}
-\end{table}
+A key characteristic of the considered spectrum environment is that the channels
+are non-orthogonal. Consequently, transmissions on different channels are not
+necessarily isolated from one another, and ICI may arise between partially
+overlapping channels. The channels are indexed according to their serial
+positions in $\mathcal{K}$, as illustrated in Fig.~\ref{fig:channels}. This
+setting leads to an interference-coupled spectrum-coordination problem in which
+the communication quality experienced by one network depends not only on its own
+channel selection, but also on the channels occupied by the other networks.
 
 \begin{figure}[!t]
 \centering
@@ -457,280 +532,527 @@ else & $110$ \\
         at (3.7,2.02) {ICI: residual overlap attenuated by $T(k,\tilde{k})$};
   \draw[->, red!65!black, thin] (3.65,1.98) .. controls (3.2,1.6) .. (3.05,0.5);
 \end{tikzpicture}}
-\caption{Non-orthogonal channel partition: adjacent channels overlap because of
-spectral leakage, so a transmission on $\tilde{k}$ reaches a receiver tuned to
-$k$ attenuated by $T(k,\tilde{k})$ rather than suppressed.}
+\caption{Illustration of the partially overlapping, non-orthogonal channel
+partition. Channel $i$, denoted by $C_i$, corresponds to carrier frequency
+$f_i$.}
 \label{fig:channels}
 \end{figure}
 
-Propagation follows the Egli model~\cite{egli1957radio}. For users
-$i,j\in\mathcal{N}^{n}$ with $i$ transmitting to $j$ on channel $k$, the
-received SINR is
+We characterize the interference among the networks using the Egli propagation
+model~\cite{egli1957radio}, a well-established model for outdoor UHF and VHF
+radio propagation. Accordingly, the SINR experienced by each user on each
+available channel incorporates both the aggregate interference generated by the
+other networks and the additive thermal noise at the receiver. To describe the
+corresponding quantities, we use the indexing notation
 \begin{equation}
-\begin{aligned}
-\mathrm{SINR}^{\,n,n}_{\,i,j,k} &=
-   \frac{PR^{\,n,n}_{\,i,j,k}}{I_{T} + I^{\,n}_{\,j,k}},\\
-PR^{\,n,n}_{\,i,j,k} &= PT^{\,n}_{\,j,k} - PL^{\,n,n}_{\,i,j,k}
-   - \chi^{\,n,n}_{\,i,j,k} - \psi^{\,n,n}_{\,i,j,k},
-\end{aligned}
+(\cdot)^{l,n}_{m,j,k}
+\label{eq:index}
+\end{equation}
+for a parameter associated with a pair of users $m\in\mathcal{N}^{l}$ and
+$j\in\mathcal{N}^{n}$, evaluated with respect to channel $k$. When a quantity is
+associated with only one user, the second user index is omitted.
+
+Consider users $i,j\in\mathcal{N}^{n}$, where user $i$ transmits a message to
+user $j$ while network $\mathcal{N}^{n}$ operates on channel $k\in\mathcal{K}$.
+The SINR measured at the receiver of user $j$ is
+\begin{equation}
+\mathrm{SINR}^{n,n}_{i,j,k}
+ = \frac{\mathrm{PR}^{n,n}_{i,j,k}}{I_{T} + I^{n}_{j,k}},
 \label{eq:sinr}
 \end{equation}
-where $I_{T}$ is thermal noise, $I^{\,n}_{\,j,k}$ the aggregate interference
-from $\mathcal{N}\setminus\mathcal{N}^{n}$, $PT$ the transmit power in dBW,
-$PL$ the path loss, and $\chi,\psi$ the fading and shadowing terms. The Egli
-path loss is
-\begin{align}
-PL^{\,n,n}_{\,i,j,k} =\;
- & 40\log_{10}\!\bigl(d^{\,n,n}_{\,i,j}\bigr)
- - 20\log_{10}\!\left(\frac{40}{f_{k}}\right) \nonumber\\
- & - 20\log_{10}\!\bigl(H^{n}_{T_{i}} H^{n}_{R_{j}}\bigr)
-   - 10\log_{10}\!\bigl(G^{n}_{T_{i}} G^{n}_{R_{j}}\bigr)\;[\mathrm{dB}],
-\label{eq:egli}
-\end{align}
-with $d$ the distance in meters, $f_{k}$ the carrier in MHz, $H_{T},H_{R}$ the
-antenna heights and $G_{T},G_{R}$ the gains. Interference aggregates over all
-other networks and their users,
+where $\mathrm{PR}^{n,n}_{i,j,k}$ denotes the received signal power, $I_{T}$
+is the additive thermal noise power, and $I^{n}_{j,k}$ is the interference
+power observed by user $j\in\mathcal{N}^{n}$ on channel $k$. The latter accounts
+for transmissions originating from all networks in
+$\mathcal{N}\setminus\mathcal{N}^{n}$, including ICI caused by transmissions on
+partially overlapping channels. Interference among users belonging to the same
+network is assumed to be handled by the Medium Access Control (MAC) scheduler.
+
+The received signal power is computed as
 \begin{equation}
-I^{\,n}_{\,j,k} =\!\!\sum_{l\in\mathcal{N}\setminus\{n\}}
-   \sum_{m=1}^{M^{l}}\! \phi^{\,n,l}_{\,j,m,k},
-\qquad
-\phi^{\,n,l}_{\,j,m,k} = PR^{\,n,l}_{\,j,m,k} - T(k,\tilde{k}),
+\mathrm{PR}^{n,n}_{i,j,k} = \mathrm{PT}^{n}_{j,k}
+ - \mathrm{PL}^{n,n}_{i,j,k} - \chi^{n,n}_{i,j,k} - \psi^{n,n}_{i,j,k},
+\label{eq:pr}
+\end{equation}
+where $\mathrm{PT}^{n}_{j,k}$ is the transmitter power of user
+$j\in\mathcal{N}^{n}$ on channel $k$ (possibly a broadcast signal irrespective
+of user $j\in\mathcal{N}^{n}$) in dBW, $\mathrm{PL}^{n,n}_{i,j,k}$ denotes
+the path loss between users $j\in\mathcal{N}^{n}$ and $i\in\mathcal{N}^{n}$ on
+channel $k$, and $\chi^{n,n}_{i,j,k}$ and $\psi^{n,n}_{i,j,k}$ represent
+the small-scale fading and shadowing effects, respectively.
+
+The interference produced by the remaining networks
+$\mathcal{N}\setminus\mathcal{N}^{n}$ at user $j\in\mathcal{N}^{n}$ on channel
+$k$ is
+\begin{equation}
+\begin{aligned}
+I^{n}_{j,k} &= \sum_{l\in\{1,\dots,n-1,n+1,\dots,N\}} \Phi^{n,l}_{j,k}\\
+\text{where}\quad
+\Phi^{n,l}_{j,k} &\triangleq \sum_{m\in\{1,\dots,M^{l}\}}
+\phi^{n,l}_{j,m,k},
+\end{aligned}
 \label{eq:interference}
 \end{equation}
-where $\tilde{k}$ is the channel occupied by the interferer. Equation
-\eqref{eq:interference} is where non-orthogonality enters: for $\tilde{k}=k$ we
-have $T=0$ and the interferer is felt at full strength, while for
-$|k-\tilde{k}|\geq 1$ it is attenuated but not eliminated. The noise floor is
-$I_{T}=10\log_{10}(k_{B}\,\mathrm{Temp}\,B)+10\log_{10}(\mathrm{NF})+30$~dBm,
-equal to $-104.9$~dBm at room temperature with $B=2$~MHz and a $6$~dB noise
-figure.
-
-\emph{Scenario generation and the network manager.} The number of networks $N$
-is sampled uniformly, and each $M^{n}$ is drawn uniformly from
-$\{1,\dots,M_{\max}\}$; users scatter around their network center by a
-bivariate Gaussian with covariance
-$\mathrm{diag}(50^{2},50^{2})~\mathrm{m}^{2}$. Centers are placed
-sequentially: the first uniformly over a square whose extent grows with $N$,
-and every subsequent center attached to a randomly chosen existing center at a
-random radius $r\sim U[x_{1},x_{2}]$ and angle $\theta\sim
-U[0,2\pi]$.\footnote{The reference implementation released
-with~\cite{cohen2024carlton} draws $r$ and $\theta$ with an integer-valued
-sampler, restricting $\theta$ to six discrete angles. We corrected this in both
-our framework and the reproduced centralized baseline, so that all methods are
-trained and evaluated on identically distributed topologies.} This produces
-clustered, partially overlapping deployments rather than a uniform scatter,
-which is what makes the interference graph non-trivial. Within each network the
-user minimizing the total distance to all others is designated the
-\emph{network manager}, mirroring the centralized-unit role in 5G local
-networks: it gathers the per-user reports over a dedicated control channel,
-selects the channel, and disseminates the decision.
-Fig.~\ref{fig:scenario} shows a representative instance. Decisions are
-sequential: each network is assigned a serial number fixing its turn, which
-emulates propagation and processing delays and prevents simultaneous
-conflicting decisions. The horizon is $T\,N$ steps, so every network receives
-exactly $T$ decision points regardless of $N$.
+where $\phi^{n,l}_{j,m,k}$ denotes the interference contribution of user
+$m\in\mathcal{N}^{l}$ and is given by
+\begin{equation}
+\phi^{n,l}_{j,m,k} = \mathrm{PR}^{n,l}_{j,m,k} - T(k,\tilde{k}),
+\label{eq:phi}
+\end{equation}
+where $\tilde{k}$ is the channel occupied by network $\mathcal{N}^{l}$ and
+$T(k,\tilde{k})$ is the attenuation observed at channel $k$ with respect to
+channel $\tilde{k}$~\cite{goldsmith2005wireless}. Hence, the effect of an
+interfering network is determined not only by its received power but also by
+the spectral relation between its operating channel and the channel of
+interest. This explicitly captures the ICI associated with the partially
+overlapping channel structure.
 
 %------------------------------------------------------------------------------
-\subsection{The Objective}
+\subsection{Federated Agentic Learning Model}
+\label{subsec:model_fl}
+%------------------------------------------------------------------------------
+
+Spectrum coordination is carried out by a network manager associated with each
+network $\mathcal{N}^{n}$. In the proposed framework, the network manager acts
+as an autonomous AI agent: it obtains measurements generated within its own
+network, selects the operating channel, observes the resulting communication
+quality, and uses this interaction experience to improve its subsequent
+spectrum decisions. Thus, the agents operate locally while remaining coupled
+through the shared wireless environment, since the channel selected by one
+network affects the interference experienced by the others.
+
+Unlike centralized-training approaches, we do not assume that the interaction
+experience generated by the different network managers is collected by a
+central learner. Instead, network manager $n$ is identified with federated
+client $n$ and retains locally the information generated through its
+interaction with the spectrum environment. In particular, its per-user BSINR
+measurements, locally constructed observations, selected channels, received
+rewards, and stored interaction experience remain at the corresponding network.
+Coordination of the learning process is performed at the model level through
+periodic federated aggregation rather than by pooling the agents' raw
+experience.
+
+This architecture is particularly relevant to the interference-coupled setting
+considered here. Although the agents ultimately learn a common spectrum
+coordination capability, the experience available to different network managers
+need not follow identical distributions. Networks may serve different numbers of
+users, experience different interference neighborhoods, and observe different
+channel conditions. Moreover, the actions taken by neighboring agents directly
+affect the local measurements observed by a given network. Consequently, the
+federated clients learn from heterogeneous and interference-coupled local
+experience.
+
+The above architecture specifies the information structure under which learning
+takes place: interaction experience remains local, while model information is
+periodically exchanged for federated learning. The precise local learning
+objective, model aggregation procedure, and the resulting \FASCIA{} algorithm
+are developed in Section~\ref{sec:method}. We emphasize that retaining raw
+experience locally provides an architectural separation between the
+participating networks; federation by itself, however, does not constitute a
+formal privacy guarantee.
+
+%------------------------------------------------------------------------------
+\subsection{Problem Formulation and Objective}
 \label{subsec:model_objective}
 %------------------------------------------------------------------------------
 
-Let $c^{n}\in\mathcal{K}$ denote the channel of $\mathcal{N}^{n}$. Averaging
-\eqref{eq:sinr} over the messages a user receives from the other $M^{n}-1$
-users, and then over users, yields the network-level quantity
-$\overline{\mathrm{SINR}}^{\,n}_{\,c^{n}}$. The allocation goal is to maximize
-the mean network SINR subject to a target QoS level for \emph{every}
-participating network,
+Let $c^{n}\in\{1,\dots,K\}$ denote the operating channel selected by network
+$\mathcal{N}^{n}$, and let $\mathrm{SINR}^{n}_{j,c^{n}}$ denote the average
+SINR of user $j\in\mathcal{N}^{n}$, accounting for the messages received from
+the other $M^{n}-1$ users in the same network. It is given by
 \begin{equation}
-\max_{\{c^{n}\}} \frac{1}{N}\sum_{n=1}^{N}
-      \overline{\mathrm{SINR}}^{\,n}_{\,c^{n}}
-\quad\text{s.t.}\quad \overline{\mathrm{SINR}}^{\,n}_{\,c^{n}}
-      \geq \mathrm{SINR}^{*},\;\; \forall n .
+\mathrm{SINR}^{n}_{j,c^{n}} = \frac{1}{M^{n}-1}
+\sum_{\substack{i=1\\ i\neq j}}^{M^{n}} \mathrm{SINR}^{n,n}_{j,i,c^{n}}.
+\label{eq:sinr_user}
+\end{equation}
+The corresponding average SINR of network $\mathcal{N}^{n}$, denoted by
+$\mathrm{SINR}^{n}_{c^{n}}$, is
+\begin{equation}
+\mathrm{SINR}^{n}_{c^{n}} = \frac{1}{M^{n}}
+\sum_{j=1}^{M^{n}} \mathrm{SINR}^{n}_{j,c^{n}}.
+\label{eq:sinr_net}
+\end{equation}
+
+At the network level, the adaptive spectrum coordination objective is to select
+the operating channels so as to maximize the average communication quality
+across the participating networks, while requiring every network to satisfy a
+target QoS-SINR level, denoted by $\mathrm{SINR}^{*}$. Accordingly, the desired
+spectrum configuration is characterized by
+\begin{equation}
+\begin{aligned}
+\max_{\{c^{n}\}_{1}^{N}} \quad & \frac{1}{N}\sum_{n=1}^{N}
+  \mathrm{SINR}^{n}_{c^{n}} \\
+\text{subject to} \quad & \mathrm{SINR}^{n}_{c^{n}} \geq \mathrm{SINR}^{*}
+\quad \forall n\in\mathcal{N}.
+\end{aligned}
 \label{eq:objective}
 \end{equation}
-The constraint is essential: maximizing the average alone admits solutions in
-which a few well-placed networks capture most of the spectrum while others are
-starved.
 
-Solving \eqref{eq:objective} directly would require each manager to collect
-real-valued SINR measurements from all of its users on all $K$ channels, which
-is prohibitive for large networks and battery-limited terminals. Each user
-therefore reports a single bit per channel,
-$\mathrm{BSINR}^{\,n}_{\,j,k}=\mathbf{1}(\mathrm{SINR}^{\,n}_{\,j,k} >
-\mathrm{SINR}_{T})$, and the manager averages the resulting $M^{n}\times K$
-matrix along the user axis to obtain the \emph{quality vector}
+The QoS constraints in~\eqref{eq:objective} are important because unconstrained
+maximization of the average SINR can favor some networks at the expense of
+others. Requiring every network to exceed the prescribed QoS-SINR threshold
+prevents an improvement in aggregate performance from being obtained by allowing
+individual networks to experience unacceptable communication quality. This
+formulation therefore combines high aggregate performance with a minimum QoS
+requirement for each participating network.
+
+We further consider a setting in which only a very small amount of measurement
+information is exchanged within each network. To this end, the SINR measurement
+is binarized with respect to a target QoS-SINR sensitivity threshold
+$\mathrm{SINR}_{T}$:
 \begin{equation}
-\mathrm{QV}^{\,n}_{k}
- = \frac{1}{M^{n}}\sum_{j=1}^{M^{n}} \mathrm{BSINR}^{\,n}_{\,j,k}
- \;\in[0,1] .
-\label{eq:qv}
+\mathrm{BSINR}^{n}_{j,k}
+ = \mathbb{1}\bigl(\mathrm{SINR}^{n}_{j,k} > \mathrm{SINR}_{T}\bigr),
+\label{eq:bsinr}
 \end{equation}
-Entry $\mathrm{QV}^{\,n}_{k}$ is the fraction of users of $\mathcal{N}^{n}$
-that would meet the QoS target on channel $k$; averaging removes the dependence
-on network size. Under this communication constraint the objective becomes
-$\max_{\{c^{n}\}} \frac{1}{N}\sum_{n} \overline{\mathrm{BSINR}}^{\,n}_{\,c^{n}}$
-subject to the same per-network floor. The quality vector is the only
-environmental information available to the agent---and, in the centralized
-paradigm, the quantity that must be shipped to the global replay memory.
-Measuring SINR across all channels presupposes wideband sensing, which modern
-software-defined radio front ends make practical~\cite{arjoune2019comprehensive}.
+where $\mathbb{1}$ is the indicator function, equal to one when
+$\mathrm{SINR}^{n}_{j,k} > \mathrm{SINR}_{T}$ and zero otherwise.
 
-%------------------------------------------------------------------------------
-\subsection{The Federated Learning Problem}
-\label{subsec:model_federated}
-%------------------------------------------------------------------------------
-
-Each network manager is a computing node that privately holds all data
-generated by its own network: the per-user BSINR reports, the quality vectors
-$\mathrm{QV}^{n}(t)$, the channels it selected, and the rewards it received.
-Identifying the manager of $\mathcal{N}^{n}$ with federated client $n$
-therefore requires no additional infrastructure assumption---it merely refrains
-from exporting data the manager already possesses. Writing $F_{n}(w)$ for the
-expected temporal-difference loss incurred by parameters $w$ on the transitions
-stored at client $n$, and $n_{k}$ for the number of samples it holds, learning
-becomes the federated problem
+Under this limited-information representation, the spectrum-coordination
+objective becomes
 \begin{equation}
-\min_{w}\; F(w) = \sum_{k=1}^{N} \frac{n_{k}}{\sum_{j} n_{j}}\, F_{k}(w),
-\label{eq:fed_objective}
+\begin{aligned}
+\max_{\{c^{n}\}_{1}^{N}} \quad & \frac{1}{N}\sum_{n=1}^{N}
+  \mathrm{BSINR}^{n}_{c^{n}} \\
+\text{subject to} \quad & \mathrm{SINR}^{n}_{c^{n}} \geq \mathrm{SINR}^{*}
+\quad \forall n\in\mathcal{N},
+\end{aligned}
+\label{eq:objective_b}
 \end{equation}
-whereas CTDE training minimizes a single empirical loss over the union of all
-clients' transitions. The two coincide only when the local distributions are
-identical, which here they demonstrably are not.
+where $\mathrm{BSINR}^{n}_{c^{n}} \triangleq \frac{1}{M^{n}}
+\sum_{j=1}^{M^{n}}\mathrm{BSINR}^{n}_{j,c^{n}}$.
 
-Three structural properties make the local objectives genuinely heterogeneous,
-and all three are visible in Fig.~\ref{fig:scenario}. First, $M^{n}$ varies
-over an order of magnitude across networks, and since \eqref{eq:qv} averages
-over $M^{n}$ users, quality vectors of small and large networks differ in
-granularity and noise. Second, the number of networks within the neighbor
-threshold $\Gamma$ differs across agents, so agents at the center of a cluster
-face dense interference while peripheral agents see an almost empty spectrum.
-Third, because a network's observation depends on the channels currently
-occupied by its neighbors, each client's distribution is continuously reshaped
-by the concurrent policy updates of the others, making the local objectives
-both non-stationary and mutually coupled.
+Equations~\eqref{eq:objective}--\eqref{eq:objective_b} characterize the desired
+network-level outcome. Importantly, however, we do not assume that the channel
+vector $\{c^{n}\}_{n=1}^{N}$ is repeatedly computed by a centralized optimizer.
+Instead, each network manager must learn how to select its operating channel
+from locally available information. Hence, the learning objective is to obtain,
+through federated training, a model that enables the autonomous agents to
+collectively realize high-quality spectrum configurations according
+to~\eqref{eq:objective_b}, while retaining their locally generated interaction
+experience within their respective networks. This distinction between the
+operational spectrum objective and the federated learning mechanism is central
+to the proposed \FASCIA{} framework.
 
-\begin{figure}[!t]
-\centering
-\includegraphics[width=0.86\columnwidth]{scenario_illustration.pdf}
-\caption{Representative six-network scenario produced by our simulator. Dots
-are users colored by network, stars mark the network managers, and dashed lines
-connect networks within the neighbor threshold $\Gamma=500$~m. The asymmetry in
-user counts and neighborhood sizes is the structural origin of the non-IID
-client experience.}
-\label{fig:scenario}
-\end{figure}
+We assume that users can measure SINR values across all available channels.
+Although wideband spectrum sensing has traditionally presented implementation
+challenges, including power consumption and signal-processing requirements,
+advances in processing capabilities, spectrum-sensing algorithms, and
+software-defined radio (SDR) have made flexible wideband measurements
+increasingly practical~\cite{arjoune2019comprehensive,nasser2021spectrum}.
+
+Finally, the considered setting places two important requirements on the
+learning framework. First, spectrum decisions should adapt rapidly to changes in
+the interference environment, motivating a short learning and adaptation time.
+Second, channel selection must be executable locally by the network managers to
+support scalable operation without relying on a centralized decision maker.
+These requirements, together with the federated information structure described
+above, motivate the learning and coordination mechanism developed in the
+following sections.
 
 %==============================================================================
-\section{\texorpdfstring{The \OURS{} Algorithm}{The CARLTON FL Algorithm}}
+\section{The Federated Agentic Spectrum Coordination with Interference Awareness
+(FASCIA) Algorithm}
 \label{sec:method}
 %==============================================================================
 
+This section develops \FASCIA{}, a federated agentic learning framework for
+interference-aware adaptive spectrum coordination. In \FASCIA{}, each network
+manager acts as an autonomous learning agent that interacts with its local
+wireless environment, maintains its own experience, and performs local
+value-function updates. The agents periodically coordinate through federated
+model aggregation, such that locally generated interaction experience is not
+pooled at a central learner. The resulting architecture combines local spectrum
+decision making with model-level coordination across the participating
+networks.
+
+Fig.~\ref{fig:paradigms} illustrates the main distinction between the
+considered training paradigms. In the centralized-training architecture, the
+interaction tuples generated by the network managers are collected in a global
+replay memory, from which a central learner performs the model updates. In
+contrast, under \FASCIA{}, each network manager maintains a persistent local
+replay buffer and performs $E$ local learning steps. Only model parameters are
+periodically communicated to the aggregation server, which combines the local
+models and redistributes the resulting global model. Thus, the interaction
+experience used for learning remains at the network managers throughout
+training.
+
+The remainder of this section develops the components of \FASCIA{}. We first
+present the Mellowmax-based local value-learning mechanism, followed by the
+agent observation and action spaces, exploration strategy, and local reward
+design. We then formulate the federated training and model-aggregation
+procedures and discuss their operation under heterogeneous local experience.
+
 %------------------------------------------------------------------------------
-\subsection{Background: Value-Based DRL without a Target Network}
+% FIGURE: CTDE vs FASCIA
+%------------------------------------------------------------------------------
+\begin{figure*}[!t]
+\centering
+\resizebox{0.92\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style   = {rounded corners=2pt, draw=black!65, fill=white,
+                  minimum width=20mm, minimum height=8mm, align=center,
+                  inner sep=3pt},
+  agent/.style = {box, fill=blue!8, draw=blue!55},
+  serverc/.style= {box, fill=red!8, draw=red!60, minimum width=36mm},
+  serverf/.style= {box, fill=green!8, draw=green!55!black, minimum width=36mm},
+  bufc/.style  = {box, fill=red!6, draw=red!55, font=\scriptsize,
+                  minimum width=20mm, minimum height=7mm},
+  buff/.style  = {box, fill=orange!10, draw=orange!70!black, font=\scriptsize,
+                  minimum width=20mm, minimum height=7mm},
+  raw/.style   = {-{Latex[length=2mm]}, draw=red!70, thick},
+  wgt/.style   = {-{Latex[length=2mm]}, draw=green!45!black, thick},
+  bcast/.style = {-{Latex[length=2mm]}, draw=blue!65, thick, dashed},
+  loc/.style   = {{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, draw=black!55},
+  lbl/.style   = {font=\scriptsize, inner sep=1pt}
+]
+
+%%%%%%%%%%%%%%%%%%%%%%% (a) CENTRALIZED CTDE %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{scope}
+  \node[serverc] (grm) at (0,0) {Global Replay Memory};
+  \node[serverc, below=6mm of grm, fill=red!14] (learner)
+        {Central Learner\\[-1pt]{\scriptsize all $N_E$ gradient updates}};
+
+  \node[agent] (a1) at (-3.3,3.0) {NM $1$};
+  \node[agent] (a2) at ( 0.0,3.0) {NM $2$};
+  \node[agent] (a3) at ( 3.3,3.0) {NM $N$};
+  \node[lbl]   at (1.65,3.0) {$\cdots$};
+
+  \node[bufc, above=4mm of a1] (d1) {Temporary buffer $\mathcal{D}^{1}$};
+  \node[bufc, above=4mm of a2] (d2) {Temporary buffer $\mathcal{D}^{2}$};
+  \node[bufc, above=4mm of a3] (d3) {Temporary buffer $\mathcal{D}^{N}$};
+  \draw[loc] (a1) -- (d1);  \draw[loc] (a2) -- (d2);  \draw[loc] (a3) -- (d3);
+  \node[lbl, red!70!black, above=1mm of d2]
+        {Local experience transferred to global memory};
+
+  \draw[raw] (a1.south) -- node[lbl,left=1pt,pos=0.5]
+        {\textcolor{red!75!black}{interaction tuple $(s,a,r,s')$}}
+        (grm.north west);
+  \draw[raw] (a2.south) -- (grm.north);
+  \draw[raw] (a3.south) -- (grm.north east);
+
+  \draw[loc, thick] (grm.south) -- node[lbl,right=1pt]
+        {\scriptsize mini-batches $b_z$} (learner.north);
+
+  \draw[bcast] (learner.west) -- ++(-2.2,0) |- (a1.west);
+  \draw[bcast] (learner.east) -- ++( 2.2,0) |- (a3.east);
+  \node[lbl, blue!65, below left=1mm and -3mm of a1.south west]
+        {broadcast $w$};
+
+  \node[font=\bfseries] at (0,-2.7) {(a) Centralized Training (CTDE)};
+  \node[lbl, text width=68mm, align=center, red!70!black] at (0,-3.4)
+        {Experience centrally collected~$\bullet$~centralized model
+         updates~$\bullet$~global replay memory};
+\end{scope}
+
+%%%%%%%%%%%%%%%%%%%%%%% (b) FEDERATED FASCIA %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\begin{scope}[xshift=108mm]
+  \node[serverf] (agg) at (0,0)
+        {Aggregation Server\\[-1pt]{\scriptsize \FedAvg{} / \FedProx{}}};
+  \node[below=1.5mm of agg, font=\scriptsize, align=center]
+        {$w^{t+1}=\sum_{k}\frac{n_k}{n}\,w_k^{t+1}$};
+
+  \node[agent] (b1) at (-3.3,3.0) {NM $1$\\[-1pt]{\scriptsize AI agent}};
+  \node[agent] (b2) at ( 0.0,3.0) {NM $2$\\[-1pt]{\scriptsize AI agent}};
+  \node[agent] (b3) at ( 3.3,3.0) {NM $N$\\[-1pt]{\scriptsize AI agent}};
+  \node[lbl]   at (1.65,3.0) {$\cdots$};
+
+  \node[buff, above=4mm of b1] (p1) {Local replay buffer $\mathcal{D}^{1}$};
+  \node[buff, above=4mm of b2] (p2) {Local replay buffer $\mathcal{D}^{2}$};
+  \node[buff, above=4mm of b3] (p3) {Local replay buffer $\mathcal{D}^{N}$};
+  \draw[loc, draw=orange!75!black] (b1) -- (p1);
+  \draw[loc, draw=orange!75!black] (b2) -- (p2);
+  \draw[loc, draw=orange!75!black] (b3) -- (p3);
+  \node[lbl, orange!70!black, above=1mm of p2]
+        {$E$ local updates -- experience remains local};
+
+  \draw[wgt] (b1.south) -- node[lbl,left=1pt,pos=0.5]
+        {\textcolor{green!35!black}{$w_1^{t+1}$}} (agg.north west);
+  \draw[wgt] (b2.south) -- (agg.north);
+  \draw[wgt] (b3.south) -- (agg.north east);
+
+  \draw[bcast] (agg.west) -- ++(-2.2,0) |- (b1.west);
+  \draw[bcast] (agg.east) -- ++( 2.2,0) |- (b3.east);
+  \node[lbl, blue!65, below left=1mm and -3mm of b1.south west]
+        {broadcast $w^{t}$};
+
+  \node[font=\bfseries] at (0,-2.7) {(b) \FASCIA{}: Federated Training};
+  \node[lbl, text width=68mm, align=center, green!35!black] at (0,-3.4)
+        {Experience remains local~$\bullet$~distributed model
+         updates~$\bullet$~federated model aggregation};
+\end{scope}
+
+\end{tikzpicture}}
+\caption{Comparison of centralized and federated training architectures for
+adaptive spectrum coordination. (a)~Under CTDE, locally generated interaction
+experience is collected in a global replay memory and used for centralized
+model updates. (b)~In \FASCIA{}, each network manager (NM) acts as an AI agent,
+maintains a local replay buffer, performs local learning updates, and
+periodically exchanges model parameters with the aggregation server. Thus,
+interaction experience remains local in \FASCIA{}, while spectrum decisions are
+executed locally by the NMs in both architectures.}
+\label{fig:paradigms}
+\end{figure*}
+
+%------------------------------------------------------------------------------
+\subsection{Mellowmax-Based Local Value Learning}
 \label{subsec:method_drl}
 %------------------------------------------------------------------------------
 
-Each network manager is an autonomous agent that observes its environment,
-selects a channel, and receives a scalar reward. We use value-based
-reinforcement learning, in which the agent estimates
-$Q_{\pi}(s,a)=\mathbb{E}_{\pi}[\sum_{i\geq0}\gamma^{i} r(t{+}i{+}1)\mid
-S(t)=s,A(t)=a]$ with discount $\gamma\in(0,1)$, approximates it by a network
-$Q(s,a;w)$, and fits it by minimizing the temporal-difference (TD)
-error~\cite{sutton2018reinforcement}.
+Each network manager operates as an autonomous AI agent that interacts with its
+local wireless environment to perform adaptive spectrum coordination. At each
+decision step, the agent observes its local state, selects an operating channel,
+and receives a scalar reward reflecting the resulting spectrum configuration. We
+adopt a value-based reinforcement-learning approach, in which the agent
+estimates the action-value function
+$Q_{\pi}(s,a)=\mathbb{E}_{\pi}\bigl[\sum_{i\geq0}\gamma^{i} r(t{+}i{+}1)\,\big|\,
+S(t)=s,A(t)=a\bigr]$, where $\gamma\in(0,1)$ is the discount factor. The
+action-value function is approximated by a neural network $Q(s,a;w)$ with
+parameter vector $w$, whose parameters are learned by minimizing the
+temporal-difference (TD) error~\cite{sutton2018reinforcement}.
 
-Standard deep $Q$-networks form the bootstrapped target with a delayed copy
-$w^{-}$ of the parameters. Such a target network is a poor fit for a federated
-system, because the delayed copy is a second piece of state that would have to
-be either synchronized with the aggregation schedule or kept private and thus
-inconsistent across clients. We therefore build the learner on
-DeepMellow~\cite{kim2019deepmellow}, which replaces the hard maximum by the
-mellowmax operator~\cite{asadi2017alternative},
+For local value learning, \FASCIA{} employs
+DeepMellow~\cite{kim2019deepmellow}. In contrast to the hard maximization
+commonly used in deep Q-learning, DeepMellow employs the mellowmax
+operator~\cite{asadi2017alternative},
 \begin{equation}
 \mathrm{mm}_{\omega}\bigl(Q(s,\cdot\,;w)\bigr)
  = \frac{1}{\omega}\,
-   \log\!\left(\frac{1}{K}\sum_{k=1}^{K} e^{\,\omega\, Q(s,k;w)}\right),
+   \log\!\left(\frac{1}{K}\sum_{k=1}^{K} e^{\omega\, Q(s,k;w)}\right),
 \label{eq:mellowmax}
 \end{equation}
-a smooth surrogate recovering the mean as $\omega\to 0$ and the maximum as
-$\omega\to\infty$. Because mellowmax is a non-expansion and softens the
-maximization bias that motivates the target network in the first place, stable
-learning is attained \emph{without} a delayed copy---which is precisely what
-makes the client state in our framework a single parameter vector. The target
-of client $n$ is therefore
+where $\omega$ controls the degree of smoothing. The operator approaches the mean
+as $\omega\to 0$ and the maximum as $\omega\to\infty$. Moreover, mellowmax is a
+non-expansion and provides a smooth alternative to the hard maximum used in
+conventional Q-learning. Importantly for the proposed federated architecture,
+DeepMellow enables local value learning using a single parameter vector $w$,
+without maintaining a separate delayed target network. Consequently, the model
+state periodically coordinated among the federated agents can be represented by
+a single value-network parameter vector.
+
+Accordingly, the TD target used by client $n$ is
 \begin{equation}
-Y^{n}(t) = r^{n}(t+1)
-  + \gamma\,\bigl(1 - d(t+1)\bigr)\,
-    \mathrm{mm}_{\omega}\bigl(Q(s^{n}(t+1),\cdot\,;w)\bigr),
+Y^{n}(t) = r^{n}(t{+}1)
+  + \gamma\,\bigl(1 - d(t{+}1)\bigr)\,
+    \mathrm{mm}_{\omega}\Bigl(\mathrm{sg}\bigl(Q(s^{n}(t{+}1),\cdot\,;w)\bigr)\Bigr),
 \label{eq:target}
 \end{equation}
-computed from the online parameters under a stop-gradient, with $d$ the
-terminal indicator. With $e^{n}(t)=Y^{n}(t)-Q(s^{n}(t),a^{n}(t);w)$, the
-per-sample loss is the Huber loss $L_{\delta}(e)$, whose linear tail limits the
-influence of the rare large TD errors that a non-stationary multi-agent
-environment inevitably produces. The value network is a three-layer residual
-multilayer perceptron with $128$ units per layer, Leaky-ReLU activations of
-slope $0.2$, an identity output layer of width $K$, and \texttt{PyTorch}'s
-default Kaiming-uniform initialization~\cite{he2015delving}; it holds
-$d_{w}=36{,}234$ parameters for $K=10$, and is common to all methods compared
-in Section~\ref{sec:experiments}.
+where $\mathrm{sg}(\cdot)$ denotes the stop-gradient operator and $d$ is the
+terminal indicator. Defining the TD error as
+$e^{n}(t)=Y^{n}(t)-Q(s^{n}(t),a^{n}(t);w)$, we use the Huber loss
+$L_{\delta=1.0}(e)$ as the local loss function. Its linear behavior for large
+errors reduces the sensitivity of local updates to occasional large TD errors,
+which may arise from the heterogeneous and interference-coupled experience
+observed by the agents.
+
+For the implementation evaluated in this paper, the action-value function is
+approximated by a three-layer residual multilayer perceptron with $128$ units
+per layer, Leaky-ReLU activations with slope $0.2$, an identity output layer of
+width $K$, and PyTorch's default Kaiming-uniform
+initialization~\cite{he2015delving}. With input dimension $L_{\mathrm{CBR}}+K$,
+where $L_{\mathrm{CBR}}=\lfloor\log_{2}K\rfloor+1$ as in~\eqref{eq:state}, the
+number of trainable parameters is
+\begin{equation}
+d_{w}(K) = 33{,}152 + 128\,L_{\mathrm{CBR}} + 257K.
+\label{eq:dw}
+\end{equation}
+The same value-network architecture is used by all learning-based methods
+compared in Section~\ref{sec:experiments}.
 
 %------------------------------------------------------------------------------
 \subsection{Observation Space, Action Space, and Exploration}
 \label{subsec:method_state}
 %------------------------------------------------------------------------------
 
-The state concatenates the quality vector \eqref{eq:qv} with a binary encoding
-of the channel currently occupied,
+The local observation of each AI agent is constructed from the communication
+quality experienced by its network. Specifically, using the binary SINR
+indicators defined in Section~\ref{subsec:model_objective}, network manager $n$
+constructs the quality vector $\mathrm{QV}^{n}\in[0,1]^{K}$, whose $k$th entry is
+\begin{equation}
+\mathrm{QV}^{n}_{k} = \frac{1}{M^{n}}\sum_{j=1}^{M^{n}}
+\mathrm{BSINR}^{n}_{j,k}.
+\label{eq:qv}
+\end{equation}
+Thus, $\mathrm{QV}^{n}_{k}$ represents the fraction of users in network
+$\mathcal{N}^{n}$ that satisfy the prescribed SINR threshold on channel $k$.
+This normalized representation provides the agent with a local view of the
+available spectrum quality while removing the direct dependence of the
+observation dimension on the number of users in the network.
+
+To support adaptive spectrum coordination while accounting for unnecessary
+channel changes, the agent combines the quality vector with a binary
+representation of its currently occupied channel. The resulting state is
 \begin{equation}
 s^{n}(t) = \bigl[\mathrm{CBR}^{n}(t); \mathrm{QV}^{n}(t)\bigr]
-  \in \mathbb{R}^{\,B+K},\;\; B = \lfloor \log_{2}K \rfloor + 1 ,
+  \in \mathbb{R}^{L_{\mathrm{CBR}}+K},\;\;
+  L_{\mathrm{CBR}} = \lfloor \log_{2}K \rfloor + 1 ,
 \label{eq:state}
 \end{equation}
-where $\mathrm{CBR}^{n}(t)\in\{0,1\}^{B}$ is the channel binary representation
-of the previous allocation; including it is what allows the agent to
-distinguish ``stay'' from ``switch'' and hence to learn the spectrum-mobility
-trade-off. The action space is the channel set $\mathcal{K}$, so the output
-layer has one value per channel.
+where $\mathrm{CBR}^{n}(t)\in\{0,1\}^{L_{\mathrm{CBR}}}$ denotes the channel
+binary representation of the channel currently occupied by network
+$\mathcal{N}^{n}$, representing the previous action of the agent in binary
+representation. Including this information enables the agent to distinguish
+between retaining its current channel and switching to another one, thereby
+allowing spectrum mobility to be incorporated into the learned decision policy.
+The action space is the channel set $\mathcal{K}$, with $a^{n}(t)=k$ indicating
+the selection of channel $k$. Accordingly, the value network produces one action
+value for each of the $K$ available channels.
 
-Two mechanisms shape action selection. First, channels on which no user would
-meet the QoS target are removed by invalid-action masking,
-$\widetilde{Q}(s^{n},k;w) = -\infty$ if $\mathrm{QV}^{\,n}_{k}=0$ and
-$Q(s^{n},k;w)$ otherwise; in the degenerate case
-$\mathrm{QV}^{n}=\mathbf{0}$ no decision is taken and the current channel is
-retained. Masking prevents wasted exploration on provably unusable channels and
-reduces collisions. Second, exploration follows a Boltzmann policy over the
-masked values,
+Action selection combines feasibility-based masking with exploration. First, a
+channel for which $\mathrm{QV}^{n}_{k}=0$ is excluded from the candidate
+actions by defining $\widetilde{Q}(s^{n},k;w) = -\infty$ if
+$\mathrm{QV}^{n}_{k}=0$ and $Q(s^{n},k;w)$ otherwise. Hence, the agent does
+not explore channels for which none of its users currently satisfies the
+prescribed QoS threshold. In the degenerate case $\mathrm{QV}^{n}=\mathbf{0}$,
+no new channel is selected and the current channel is retained.
+
+Exploration over the remaining candidate channels follows a Boltzmann policy
+based on the masked action values,
 \begin{equation}
 \Pr\bigl(a^{n}(t)=k \mid s^{n}(t)\bigr)
- = \frac{e^{\,\beta \widetilde{Q}(s^{n}(t),k;w)}}
-        {\sum_{k'\in\mathcal{K}} e^{\,\beta \widetilde{Q}(s^{n}(t),k';w)}},
+ = \frac{e^{\beta \widetilde{Q}(s^{n}(t),k;w)}}
+        {\sum_{k'\in\mathcal{K}} e^{\beta \widetilde{Q}(s^{n}(t),k';w)}},
 \label{eq:explore}
 \end{equation}
-sampled with probability $\epsilon_{b}$ and replaced by the greedy choice
-otherwise. We anneal $\epsilon_{b}$ linearly from $0.5$ to $0.01$ over the first
-half of training and hold it fixed thereafter. Note that $\epsilon_{b}$ is a
-global schedule indexed by the communication round: all clients in a round
-explore at the same rate, which keeps the cohort's data collection
-statistically comparable.
+which is sampled with probability $\epsilon_{b}$; otherwise, the agent selects
+the greedy action. In the implementation considered in this paper,
+$\epsilon_{b}$ is annealed linearly from $0.5$ to $0.01$ over the first half of
+training and is held fixed thereafter. The exploration schedule is indexed by
+the communication round and shared by all participating clients, such that the
+agents follow the same exploration rate in each federated round while collecting
+experience from their respective local environments.
 
 %------------------------------------------------------------------------------
 \subsection{Reward Design and the Locality of the Learning Signal}
 \label{subsec:method_reward}
 %------------------------------------------------------------------------------
 
-The reward must express two competing goals: occupy a high-quality channel, and
-stop moving once a good allocation has been found. The personal component
-$r_{p}$ of Algorithm~\ref{alg:rp} does both. It grants a large fixed reward
-$r_{\mathrm{desired}}$ when the fraction of satisfied users on the chosen
-channel exceeds a threshold $\zeta$; otherwise it returns the rank of the
-chosen channel among all $K$ channels, mapped to $[-1,1]$, so that selecting
-the best available channel is rewarded even when no channel is outright good. A
-multiplicative bonus $c_{1}>1$ is applied when the agent keeps its previous
-channel, penalizing needless spectrum mobility. With $\zeta=0.9$,
-$r_{\mathrm{desired}}=4$, $c_{1}=1.1$ and $T=20$ decision points per episode,
-the maximum attainable accumulated reward is
-$T\,c_{1}r_{\mathrm{desired}}=88$, which we use in
-Section~\ref{sec:experiments} as an absolute reference.
+The local reward guides each AI agent toward two complementary objectives of
+adaptive spectrum coordination: selecting a channel that provides satisfactory
+communication quality to its users and avoiding unnecessary channel changes once
+a suitable spectrum configuration has been reached. To this end, \FASCIA{} uses
+the personal reward $r_{p}$ defined in Algorithm~\ref{alg:rp}, which depends
+only on the locally constructed quality vector and the channel selections of the
+corresponding network manager.
+
+For the channel selected by network $\mathcal{N}^{n}$, let
+$v=\mathrm{QV}^{n}_{a^{n}(t)}(t)$ denote the fraction of its users satisfying
+the prescribed SINR threshold. If $v\geq\zeta$, the selected channel is
+considered satisfactory and the agent receives the fixed reward
+$r_{\mathrm{desired}}$. Otherwise, the reward reflects the rank of the selected
+channel among the $K$ available channels, mapped to $[-1,1]$. This provides a
+relative learning signal that encourages the agent to favor higher-quality
+channels even when none of the available channels reaches the desired quality
+level.
+
+To control spectrum mobility, an additional multiplicative bonus $c_{1}>1$ is
+applied when the agent retains its previously occupied channel and the resulting
+personal reward is positive. Thus, once an agent operates on a channel yielding
+a favorable local outcome, remaining on that channel is preferred over an
+unnecessary switch with otherwise comparable reward. The resulting mechanism
+allows the learned spectrum-coordination policy to account jointly for
+communication quality and channel stability.
 
 \begin{algorithm}[!t]
 \caption{Personal reward $r_{p}$ of network $\mathcal{N}^{n}$}
@@ -738,7 +1060,7 @@ Section~\ref{sec:experiments} as an absolute reference.
 \begin{algorithmic}[1]
 \Require $\mathrm{QV}^{n}(t)$, actions $a^{n}(t)$, $a^{n}(t-1)$
 \Ensure  $r_{p}$
-\State $v \gets \mathrm{QV}^{\,n}_{a^{n}(t)}(t)$
+\State $v \gets \mathrm{QV}^{n}_{a^{n}(t)}(t)$
 \If{$v \geq \zeta$}
   \State $r_{p} \gets r_{\mathrm{desired}}$
 \Else
@@ -756,133 +1078,169 @@ Section~\ref{sec:experiments} as an absolute reference.
 \end{algorithmic}
 \end{algorithm}
 
-A social-welfare component $r_{sw}$ makes each agent accountable for the
-externalities it imposes on its neighbors. With the interference neighborhood
-$\mathcal{B}^{n}=\{m\neq n : \lVert \mu^{m}-\mu^{n}\rVert_{2}\leq \Gamma\}$,
-it is the mean personal reward collected by those neighbors between two
-consecutive decisions of network $n$ (zero if $\mathcal{B}^{n}=\emptyset$), and
-the total reward is the convex combination
-\begin{equation}
-r = \rho\, r_{p} + (1-\rho)\, r_{sw},
-\label{eq:reward}
-\end{equation}
-with personal-reward fraction $\rho\in[0,1]$ trading self-interest against
-cooperation.
+An important property of this reward construction is that the learning signal
+is entirely local. Network manager $n$ evaluates $r_{p}$ using its own quality
+vector and channel history and therefore does not require the rewards,
+observations, or actions of other network managers. This property is
+particularly suited to the federated agentic architecture of \FASCIA{}, in which
+the interaction experience generated by each network manager remains local.
+Although the agents are coupled through the interference environment, no
+exchange of their local interaction experience is required to construct the
+reward. Coordination of the learning process is instead performed at the model
+level through the federated training procedure developed in the following
+subsections.
 
-This construction deserves attention in a federated context, because it is the
-one place where an agent's reward depends on quantities computed by others:
-evaluating $r_{sw}$ requires network $n$ to learn the personal rewards obtained
-by its neighbors, an exchange of information during \emph{training} that is
-modest but real. Setting $\rho = 1$ removes the term altogether and makes the
-learning signal strictly local---an agent then needs nothing beyond its own
-quality vector and action history. We adopt $\rho = 1$ in \OURS{} for exactly
-this reason, and retain $\rho = 0.7$ for the centralized baseline, which
-already assumes a coordinator pooling all trajectories and for which the social
-term is therefore free. Our framework thus operates under a \emph{stricter}
-information constraint than the baseline it is compared against, making the
-comparison conservative rather than favorable;
-Section~\ref{sec:experiments} reports a control experiment isolating $\rho$.
+For the implementation evaluated in this paper, we set $\zeta=0.9$,
+$r_{\mathrm{desired}}=4$, and $c_{1}=1.1$. With $T=20$ decision points per
+episode, the maximum attainable accumulated reward is
+$T\,c_{1}r_{\mathrm{desired}}=88$, which is used in
+Section~\ref{sec:experiments} as an absolute performance reference.
 
 %------------------------------------------------------------------------------
 \subsection{Federated Training Procedure}
-\label{subsec:method_loop}
+\label{subsec:method_fl}
 %------------------------------------------------------------------------------
 
-Training proceeds over $B$ communication rounds, summarized in
-Algorithm~\ref{alg:frl}. In round $t$ the server \textbf{broadcasts} $w^{t}$ to
-all participating clients. A scenario with $N_{t}$ networks is then generated
-and played for $T\,N_{t}$ steps (\textbf{interaction}), so that every client
-obtains exactly $T$ decision points and appends the corresponding transitions
-to its own persistent memory $\mathcal{D}^{n}$. Each client then performs $E$
-gradient steps on mini-batches of size $b_{z}$ drawn from $\mathcal{D}^{n}$
-alone (\textbf{local update}); clients holding fewer than $b_{z}$ transitions
-skip the update and return the broadcast model unchanged, which occurs only in
-the earliest rounds. Finally the clients upload $w^{t,E}_{n}$ and the server
-\textbf{aggregates} them into $w^{t+1}$.
+The local learning mechanisms described above are integrated into the federated
+training procedure summarized in Algorithm~\ref{alg:frl}. At communication round
+$t$, the aggregation server broadcasts the current global model $w^{t}$ to the
+participating network managers. Each participating network manager then
+interacts with its local wireless environment as an autonomous AI agent,
+performs its spectrum decisions, and stores the resulting transitions in its
+persistent local replay buffer $\mathcal{D}^{n}$. For a scenario containing
+$N_{t}$ networks, the interaction phase consists of $T\cdot N_{t}$ steps,
+providing each agent with $T$ decision points.
 
-Two features distinguish this loop from textbook federated learning. First, the
-dataset is not fixed: clients \emph{generate} their own data with the policy
-they are currently learning, so $\mathcal{D}^{n}$ grows and its distribution
-shifts as training progresses. Persistence is what makes this workable---a
-buffer retained across rounds preserves experience gathered under earlier
-policies and topologies, which both stabilizes the TD targets and prevents a
-client from overfitting the single episode it has just played. Second, the
-cohort is redrawn each round, since $N_{t}$ is resampled and a fresh topology
-generated. This is structurally identical to partial client participation, and
-it has the useful side effect that the global model is never allowed to
-specialize to one deployment geometry.
+Following the interaction phase, each client performs $E$ local gradient updates
+using mini-batches of size $b_{z}$ sampled exclusively from its own replay
+buffer $\mathcal{D}^{n}$. If the buffer contains fewer than $b_{z}$ transitions,
+the corresponding client skips the local update and returns the broadcast model
+unchanged. After completing the local updates, client $n$ uploads its resulting
+model $w^{t,E}_{n}$ to the aggregation server. The server then combines the
+uploaded models to obtain $w^{t+1}$, which initializes the next communication
+round. Thus, spectrum interaction and experience storage remain local to the
+network managers, whereas coordination across agents is performed through
+periodic model aggregation.
 
-\emph{Local objective.} Let $F_{n}(w) = \mathbb{E}_{(s,a,r,s')\sim
-\mathcal{D}^{n}}[L_{\delta}(e(s,a,r,s';w))]$ be the expected TD loss at client
-$n$. In \FedAvg{} each client simply applies $E$ stochastic gradient steps to
-$F_{n}$. This is the natural baseline, and when $E$ is small it is a good one;
-but the whole point of many local steps is to reduce the number of
-communication rounds, and as $E$ grows each client converges toward the
-minimizer of its \emph{own} objective. Under the heterogeneity of
-Section~\ref{subsec:model_federated} those minimizers are far apart and their
-average need not be good for any of them---the client-drift phenomenon.
-\FedProx{}~\cite{li2020fedprox} addresses it by replacing the local objective
-with the proximal surrogate
+Unlike conventional federated learning over fixed local datasets, the local
+experience used by \FASCIA{} is generated through interaction with the wireless
+environment. Consequently, the contents of $\mathcal{D}^{n}$ evolve throughout
+training as the agent's spectrum-coordination policy and the interference
+conditions it encounters change. Retaining the replay buffer across
+communication rounds allows local updates to draw from experience accumulated
+over multiple interactions rather than only from the most recently generated
+episode. Moreover, the network realization is regenerated across rounds,
+exposing the shared model to heterogeneous interference configurations during
+federated training rather than to a single fixed deployment geometry.
+
+The local learning objective at client $n$ is defined as the expected TD loss
+over its replay buffer,
+\[
+F_{n}(w) = \mathbb{E}_{(s,a,r,s')\sim\mathcal{D}^{n}}
+\bigl[L_{\delta}\bigl(e(s,a,r,s';w)\bigr)\bigr].
+\]
+Under \FedAvg{}, each participating client performs $E$ stochastic-gradient
+updates to this local objective before its model is aggregated at the server.
+Because the agents collect heterogeneous and interference-coupled local
+experience, however, their local optimization directions can differ
+substantially. Increasing the number of local updates may therefore increase the
+deviation of locally updated models from the common model $w^{t}$ before
+aggregation, commonly referred to as client drift.
+
+To control this deviation, \FASCIA{} employs \FedProx{}~\cite{li2020fedprox},
+which augments the local objective with a proximal regularization term,
 \begin{equation}
-h_{n}\bigl(w; w^{t}\bigr) = F_{n}(w)
-  + \frac{\mu}{2}\,\bigl\lVert w - w^{t} \bigr\rVert_{2}^{2},
-\label{eq:prox_local}
+h_{n}\bigl(w;w^{t}\bigr) = F_{n}(w) + \frac{\mu}{2}\,
+\bigl\lVert w - w^{t}\bigr\rVert_{2}^{2},
+\label{eq:fedprox}
 \end{equation}
-whose gradient adds a restoring force $\mu(w-w^{t})$ toward the broadcast model
-at every local step. The penalty does not forbid local progress; it bounds how
-far a client may travel from the consensus point within a round, which is
-precisely the quantity that determines whether averaging is meaningful. Thus
-$\mu$ interpolates between two failure modes: $\mu=0$ recovers \FedAvg{}
-exactly---a property we assert as a numerical regression test on the
-implementation---while excessively large $\mu$ freezes the clients at $w^{t}$.
+where $\mu\geq 0$ is the proximal coefficient. The corresponding gradient
+contains the additional term $\mu(w-w^{t})$, which penalizes excessive deviation
+of the locally updated model from the global model received at the beginning of
+the communication round. This regularization is particularly relevant when the
+participating agents learn from heterogeneous local experience, since it
+moderates client-specific model updates before aggregation. Setting $\mu=0$
+recovers the \FedAvg{} local objective, whereas larger values of $\mu$ place
+progressively greater emphasis on remaining close to $w^{t}$.
 
-The proximal term is a particularly natural fit here. In supervised federated
-learning the anchor $w^{t}$ is merely a consensus point; in value-based
-reinforcement learning it is additionally the parameter vector that generated
-the bootstrapped targets \eqref{eq:target} at the start of the round, so
-penalizing displacement from $w^{t}$ also limits the extent to which each
-client chases a target it is itself moving---an off-policy instability that is
-independent of federation but amplified by long local phases.
+The resulting procedure therefore combines autonomous local interaction and
+value learning with periodic model-level coordination. Each AI agent adapts its
+spectrum decisions using experience generated within its own network, while the
+proximal local objective limits excessive model drift during the local-training
+phase. The aggregation step then integrates these locally learned models into
+the global model used in the subsequent federated round. The precise
+aggregation rule and its operation under heterogeneous local experience are
+developed in the following subsection.
 
 %------------------------------------------------------------------------------
-\subsection{Aggregation and Why Federation Helps}
+\subsection{Model Aggregation under Heterogeneous Local Experience}
 \label{subsec:method_agg}
 %------------------------------------------------------------------------------
 
-The server combines the uploaded models by weighted averaging,
-$w^{t+1} = \sum_{n \in \mathcal{C}_{t}} (n_{k}/\sum_{j\in\mathcal{C}_{t}}
-n_{j})\, w^{t,E}_{n}$, where $\mathcal{C}_{t}$ is the cohort of round $t$ and
-$n_{k}$ the number of transitions contributed by client $k$. Because the
-horizon is fixed at $T\,N_{t}$ steps, every client collects exactly $T$ new
-transitions per round, so the weights are uniform and aggregation reduces to
-the plain mean. This is a consequence of the round-robin turn structure of the
-environment, not an assumption. Aggregation is performed independently per
-parameter tensor and is therefore agnostic to the architecture.
+At the end of communication round $t$, the aggregation server receives the
+locally updated model $w^{t,E}_{n}$ from each participating client
+$n\in\mathcal{C}_{t}$. In the considered training procedure, every participating
+AI agent contributes exactly $T$ new interaction transitions during the round.
+Accordingly, the local models are combined using uniform averaging,
+\begin{equation}
+w^{t+1} = \frac{1}{|\mathcal{C}_{t}|}\sum_{n\in\mathcal{C}_{t}} w^{t,E}_{n}.
+\label{eq:fedavg}
+\end{equation}
+The aggregation is applied to the complete parameter vector and does not require
+the server to access the local replay buffers, observations, actions, or rewards
+of the participating network managers.
 
-Since all clients start the round from the same $w^{t}$, it is convenient to
-write the update in terms of the local displacements
-$\Delta_{n}^{t} = w^{t,E}_{n} - w^{t}$, giving
-$w^{t+1} = w^{t} + |\mathcal{C}_{t}|^{-1}\sum_{n} \Delta_{n}^{t}$. In this form
-the mechanism by which federation helps is explicit: the global step is the
-mean of $|\mathcal{C}_{t}|$ displacements computed from independently sampled
-topologies and independently sampled mini-batches. Components of
-$\Delta^{t}_{n}$ reflecting a client's idiosyncratic interference neighborhood
-are attenuated by averaging, while components shared across clients survive.
-Periodic averaging thus acts as a variance-reduction mechanism on top of, and
-orthogonal to, mini-batch averaging---which is why we expect, and in
-Section~\ref{sec:experiments} observe, federated training not merely to
-tolerate the loss of centralized experience but to benefit from its absence.
+Since all participating clients initialize their local optimization from the
+same global model $w^{t}$, define the local model displacement as
+\begin{equation}
+\Delta^{t}_{n} = w^{t,E}_{n} - w^{t}.
+\label{eq:delta}
+\end{equation}
+Equation~\eqref{eq:fedavg} can then equivalently be written as
+\begin{equation}
+w^{t+1} = w^{t} + \frac{1}{|\mathcal{C}_{t}|}\sum_{n\in\mathcal{C}_{t}}
+\Delta^{t}_{n}.
+\label{eq:fedavg_delta}
+\end{equation}
+This representation highlights the role of federated coordination in \FASCIA{}:
+each network manager adapts the shared value model using its own locally
+generated spectrum-interaction experience, while the server combines the
+resulting model updates into a common model for the subsequent communication
+round. Because the clients may experience different network sizes, interference
+conditions, and spectrum configurations, their local updates need not be
+identical. The proximal regularization in~\eqref{eq:fedprox} moderates excessive
+client-specific deviation during local optimization, while~\eqref{eq:fedavg}
+integrates the resulting updates at the model level.
+
+The complete federated training procedure is summarized in
+Algorithm~\ref{alg:frl}. It combines local spectrum interaction, persistent
+experience replay, Mellowmax-based value learning, proximal local updates, and
+periodic model aggregation. Importantly, the interaction tuples generated by the
+network managers remain in their respective local replay buffers throughout this
+procedure; only the learned model parameters are exchanged during federated
+coordination.
+
+After federated training, the learned model $w^{*}$ is distributed to the
+network managers for decentralized execution. Each AI agent independently
+constructs its local state from the measurements available within its network,
+applies the action mask, and evaluates the learned action-value function to
+select its operating channel. Hence, \FASCIA{} employs federated model-level
+coordination during training while retaining locally generated interaction
+experience at the corresponding network managers. Once training is completed,
+the resulting ASC decisions are executed locally by the agents without requiring
+coordination with the aggregation server.
 
 \begin{algorithm}[!t]
-\caption{\OURS{} training procedure}
+\caption{\FASCIA{} training procedure}
 \label{alg:frl}
 \begin{algorithmic}[1]
-\Require Episodes $B$, local training steps $E$, proximal weight $\mu$, batch size
-         $b_{z}$, buffer capacity $S_{z}$, schedule $\{\epsilon_{b}(t)\}$
-\Ensure  Global policy parameters $w^{*}$
+\Require Communication rounds $R$, local training steps $E$, proximal weight
+         $\mu$, batch size $b_{z}$, buffer capacity $S_{z}$, schedule
+         $\{\epsilon_{b}(t)\}$
+\Ensure  Global model parameters $w^{*}$
 \State Server initializes $w^{0}$; each network manager $n$ initializes an empty
        persistent $\mathcal{D}^{n}$ of capacity $S_{z}$
-\For{$t = 0,\dots,B-1$}
+\For{$t = 0,\dots,R-1$}
   \State Sample $N_{t}$ with $N_{t} < K$, generate a scenario,
          and sample participating clients $\mathcal{C}_{t}=\{1,\ldots,N_{t}\}$
   \State \textbf{Broadcast:} $w^{t,0}_{n} \gets w^{t}$,\;
@@ -913,462 +1271,279 @@ tolerate the loss of centralized experience but to benefit from its absence.
   \State \textbf{Aggregate:} $w^{t+1} \gets
          \frac{1}{|\mathcal{C}_{t}|}\sum_{n \in \mathcal{C}_{t}} w^{t,E}_{n}$
 \EndFor
-\State \Return $w^{*} \gets w^{B}$
+\State \Return $w^{*} \gets w^{R}$
 \end{algorithmic}
 \end{algorithm}
-
-%------------------------------------------------------------------------------
-\subsection{Cost, Execution, and Privacy}
-\label{subsec:method_cost}
-%------------------------------------------------------------------------------
-
-It is worth quantifying what the change of paradigm costs and saves, since the
-answer is not uniformly favorable. \emph{Downlink} is unchanged: both paradigms
-broadcast the model to every manager before each episode. \emph{Uplink} differs
-in kind. CTDE uploads $T$ raw transitions of $2(B+K)+3$ scalars each, about
-$2.5$~kB per client per round, whereas \OURS{} uploads $d_{w}=36{,}234$
-parameters, about $145$~kB---roughly $58\times$ more for a model this compact.
-We state this plainly: federated training is not, here, a bandwidth
-optimization. What it buys is that the payload is \emph{fixed in size and
-content-independent}: it does not grow with the number of users $M^{n}$, with
-episode length, or with buffer retention, and it carries no measurement
-attributable to a specific user. Where uplink is binding, the standard remedies
-apply unmodified---$8$-bit quantization divides the cost fourfold, and
-aggregating every $R$ rounds divides it by $R$. \emph{Computation} moves in the
-opposite direction: instead of all gradient steps running on one node whose
-load grows with the deployment, each client performs $E$ steps on its own
-hardware concurrently, at cost $O(E\,b_{z}\,d_{w})$ independent of $N_{t}$, and
-a client that drops out simply does not contribute to the average, whereas the
-loss of a central learner halts CTDE training entirely.
-
-Once training terminates, $w^{*}$ is distributed to the managers and the server
-is discarded. Execution is fully distributed and message-free: at each decision
-instant a manager collects the BSINR reports of its own users, forms
-$\mathrm{QV}^{n}$, applies the mask, and selects
-$\arg\max_{k}\widetilde{Q}(s^{n},k;w^{*})$ with a single forward pass. The
-federated construction thus changes the training phase only, leaving intact the
-deployment properties that motivate distributed DCA in the first place.
-
-Regarding privacy, our claim is precise and deliberately limited. What is
-eliminated is the export of raw sensing data---the per-user BSINR reports, the
-quality vectors, the occupied-channel sequence, and the rewards---which are
-exactly the quantities from which an observer of a global replay memory could
-reconstruct a network's spatial situation, load, and traffic pattern. What
-remains exposed is the parameter update $\Delta^{t}_{n}$, and model deltas are
-known to leak information about the data that produced
-them~\cite{kairouz2021advances}. We therefore do not claim formal privacy, but
-note that \OURS{} is compatible without algorithmic modification with the
-standard defenses: secure aggregation reveals only the sum to the server, and
-differentially private updates follow from clipping $\Delta^{t}_{n}$ and adding
-calibrated noise. Quantifying the resulting privacy--utility trade-off is left
-to future work.
 
 %==============================================================================
 \section{Experiments and Discussion}
 \label{sec:experiments}
 %==============================================================================
 
-In this section we present the experimental study of \OURS{}. We begin with the
-simulation environment and the evaluation protocol in
-Subsection~\ref{subsec:exp_setup}, and define in
-Subsection~\ref{subsec:exp_metrics} the physical performance measures used
-throughout, which are the ones introduced for the centralized state of the art
-in~\cite{cohen2024carlton}. Subsection~\ref{subsec:exp_reward} analyzes the
-training behavior of \OURS{}, and Subsection~\ref{subsec:exp_paper} provides a
-performance comparison against \CARLTON{} and the alternative algorithms
-evaluated in~\cite{cohen2024carlton}.
+This section evaluates \FASCIA{} through extensive simulations. We first
+describe the simulation environment and evaluation metrics, and then examine the
+learning behavior and convergence of the proposed framework. Finally, we
+evaluate its ASC performance under different interference conditions and
+compare it with state-of-the-art spectrum-coordination methods. The complete
+implementation of \FASCIA{}, together with the code required to reproduce the
+experiments, is publicly available in~\cite{baziza2026code}.
 
 %------------------------------------------------------------------------------
-\subsection{Simulation Environment and Evaluation Protocol}
+\subsection{Simulation Setup and Performance Metrics}
 \label{subsec:exp_setup}
 %------------------------------------------------------------------------------
 
-The simulation environment follows Section~\ref{subsec:model_system}: a total
-band split into $K=10$ overlapping channels with carriers spaced $2$~MHz apart
-over $208$--$226$~MHz, Egli propagation, the spectral attenuation schedule of
+The simulation environment follows Section~\ref{subsec:model_system}. The
+available spectrum consists of $K=10$ partially overlapping channels. We use the
+Egli propagation model, the spectral attenuation characteristics specified in
 Section~\ref{subsec:model_system}, and a thermal noise floor of
-$I_{T}=-104.9$~dBm. In every scenario instance the number of networks $N$ is
-drawn at random, each network serves $M^{n}\sim U\{1,\dots,15\}$ users
-scattered around its center by a bivariate Gaussian with covariance
-$\mathrm{diag}(50^{2},50^{2})~\mathrm{m}^{2}$, and centers are placed
-sequentially at a random radius $r\sim U[50,500]$~m and angle $\theta\sim
-U[0,2\pi]$ from a previously placed center. Each network is managed by the user
-minimizing the total distance to all others, and every network receives exactly
-$T=20$ decision points, so the scenario horizon is $T\,N$ steps.
-Fig.~\ref{fig:scenario} illustrates a representative instance.
+$I_{T}=-104.9$~dBm. In each scenario, the number of networks $N$ is drawn
+randomly, and network $\mathcal{N}^{n}$ serves $M^{n}\sim
+\mathcal{U}\{1,\dots,15\}$ users distributed around its center according to a
+bivariate Gaussian distribution with covariance
+$\mathrm{diag}(50^{2},50^{2})$~m$^{2}$. Network centers are placed sequentially
+at a random radius $r\sim\mathcal{U}[50,500]$~m and angle
+$\theta\sim\mathcal{U}[0,2\pi]$ from a previously placed center. The network
+manager is the user minimizing the total distance to the other users in its
+network. Each network receives $T=20$ decision points, resulting in a scenario
+horizon of $T\cdot N$ steps.
 
-Training scenarios are restricted to $N\leq 7$ networks, as
-in~\cite{cohen2024carlton}; scenarios with $N>7$ are therefore never seen
-during training and are used to probe generalization. Every run comprises
-$B=1000$ rounds (episodes for the centralized baselines) followed by $100$
-frozen-weight inference episodes, with $\epsilon_{b}$ annealed from $0.5$ to
-$0.01$ over the first half of training. The value network is the
-$36{,}234$-parameter residual MLP of Section~\ref{subsec:method_drl}, and all
-remaining hyperparameters follow Table~II of~\cite{cohen2024carlton}. We report
-four methods over $30$ independent seeds each:
+Training is restricted to $N\leq 7$ networks, as in~\cite{cohen2024carlton};
+configurations with $N>7$ are therefore unseen during training and are used to
+evaluate generalization to denser deployments. Each run comprises $R=1000$
+communication rounds for \FASCIA{} (and the corresponding number of episodes for
+the centralized baseline), followed by $100$ inference episodes with fixed model
+parameters. The exploration probability $\epsilon_{b}$ is annealed from $0.5$ to
+$0.01$ over the first half of training.
 
-\begin{itemize}
-\item \emph{\CARLTON{}} (PyTorch CTDE): centralized training with a shared
-  global replay memory and $\rho=0.7$;
-\item \emph{TF CTDE}: TensorFlow centralized baseline under the same reward
-  ($\rho=0.7$);
-\item \FedAvg{}: federated training with $E=10$ local steps and $\mu=0$;
-\item \FedProx{}: the same with proximal weight $\mu=0.01$.
-\end{itemize}
+We evaluate two configurations of \FASCIA{} against the centralized CTDE
+reference. \FASCIAFA{} uses \FedAvg{} with $E=10$ local training steps and
+$\mu=0$, whereas \FASCIAFP{} uses \FedProx{} with $E=10$ and $\mu=0.01$. The
+selected values are examined further in Section~\ref{subsec:exp_dynamics}.
 
-The pair $(E,\mu)=(10,0.01)$ is the outcome of a dense sweep over
-$E\in\{1,2,5,10,15,20,40,60,80,120,200,300\}$ and a prior sweep over
-$\mu\in\{0,0.001,0.01,0.1\}$ (Section~\ref{subsec:exp_reward}). Federated clients use
-personal reward only ($\rho=1$) and never observe a neighbor's reward, whereas
-the centralized baselines retain the social term ($\rho=0.7$); the federated
-setting is thus the stricter one from an information standpoint. Following the
-protocol of~\cite{cohen2024carlton}, trained policies are finally evaluated on
-$30$ games for each $N\in\{2,\dots,15\}$, i.e., $420$ games per algorithm.
-
-%------------------------------------------------------------------------------
-\subsection{Performance Metrics}
-\label{subsec:exp_metrics}
-%------------------------------------------------------------------------------
-
-We adopt the physical performance measures defined
-in~\cite{cohen2024carlton}, so that our results are directly comparable with
-the reported behavior of the centralized state of the art. Let $c^{n}(t)$
-denote the channel occupied by network $\mathcal{N}^{n}$ at step $t$, and
-recall the quality vector $\mathrm{QV}^{n}$ of~\eqref{eq:qv}. At the end of a
-scenario the \emph{channel quality} (CQ) vector collects the quality each
-network actually experiences on the channel it settled on,
+Let $c^{n}(T)$ denote the final operating channel of network $\mathcal{N}^{n}$.
+The average channel quality across the participating networks and the quality of
+the worst-performing network are defined as
 \begin{equation}
-\begin{gathered}
-\mathrm{CQ}=\left[\mathrm{QV}^{1}_{c^{1}(T)}(T),\dots,
-\mathrm{QV}^{N}_{c^{N}(T)}(T)\right],\\
-\overline{\mathrm{CQ}}=\mathbb{E}[\mathrm{CQ}],\qquad
-\min\nolimits_{\mathrm{CQ}}=\min(\mathrm{CQ}).
-\end{gathered}
+\overline{\mathrm{CQ}} = \frac{1}{N}\sum_{n=1}^{N}
+\mathrm{QV}^{n}_{c^{n}(T)}(T),\qquad
+\min_{\mathrm{CQ}} = \min_{n}\,\mathrm{QV}^{n}_{c^{n}(T)}(T).
 \label{eq:cq}
 \end{equation}
-The mean $\overline{\mathrm{CQ}}$ measures aggregate spectral health, while
-$\min_{\mathrm{CQ}}$ measures fairness: it is the quality of the
-worst-served network, and it is the term that a purely self-interested
-allocation tends to sacrifice. Their average,
-$\mathbb{E}[(\mathrm{CQ}+\min_{\mathrm{CQ}})/2]$, is the composite reported in
-Figs.~13 and~15 of~\cite{cohen2024carlton} and is our primary metric.
-
-Spectrum mobility is captured by the average number of channel changes until
-convergence per network (ANCC), normalized into a score
+The composite channel-quality metric is
 \begin{equation}
-\mathrm{ANCCS}=1-\frac{\mathrm{ANCC}}{T},
-\label{eq:anccs}
+\mathrm{CQ}_{\mathrm{comp}} = \mathbb{E}\left[
+\frac{\overline{\mathrm{CQ}}+\min_{\mathrm{CQ}}}{2}\right],
+\label{eq:cqcomp}
 \end{equation}
-and by the convergence time (CT), defined as the step of the last channel
-change performed by any network in the scenario, with score
-\begin{equation}
-\mathrm{CTS}=1-\frac{\mathrm{CT}}{T\cdot N}.
-\label{eq:cts}
-\end{equation}
-Both matter operationally: each channel change costs signaling and a brief
-service interruption, and a slow-converging allocation is useless in a band
-whose occupancy changes on the same timescale.
+which accounts for both the average allocation quality and the performance of
+the worst-served network.
 
-The third measure is the spectrum efficiency score (SES), which quantifies how
-much clean spectrum the converged allocation leaves behind for a network that
-might join later,
+The achieved communication rate is evaluated using the Shannon throughput. For
+user $j$ in network $\mathcal{N}^{n}$ operating on channel $c^{n}$, the
+achievable rate is
 \begin{equation}
-\mathrm{SES}=\mathbb{E}[\Psi]=\frac{1}{N}\sum_{n=1}^{N}\Psi^{n},\quad
-\Psi^{n}=\Big(\sum_{k=1}^{K}\big(\mathrm{QV}^{n}_{k}(T)\big)^{2}\Big)^{0.5}
-\big/K^{0.5}.
-\label{eq:ses}
-\end{equation}
-A high SES indicates that the incumbents converged to a solution that distorts
-few of the remaining channels.
-
-Finally, these quantities are combined into the linear weighted score
-\begin{equation}
-\mathrm{WS}=w_{1}\overline{\mathrm{CQ}}+w_{2}\mathrm{ANCCS}
-+w_{3}\mathrm{CTS}+w_{4}\mathrm{SES},
-\label{eq:ws}
-\end{equation}
-with $(w_{1},w_{2},w_{3},w_{4})=(0.4,0.1,0.4,0.1)$ as
-in~\cite{cohen2024carlton}. The larger weights are placed on
-$\overline{\mathrm{CQ}}$ and CTS because sustained channel quality determines
-whether the QoS-SINR constraint of~\eqref{eq:objective} is met at all, and fast
-convergence determines whether the allocation is still valid by the time it is
-reached; ANCCS and SES receive smaller weights since reduced mobility and
-residual spectrum cleanliness are desirable but secondary to meeting QoS
-quickly.
-
-%------------------------------------------------------------------------------
-\subsection{\texorpdfstring{\OURS{}'s Training Dynamics}{CARLTON FL's Training Dynamics}}
-\label{subsec:exp_reward}
-%------------------------------------------------------------------------------
-
-We track the physical rate that the learned allocation actually delivers, rather
-than treating the DeepMellow surrogate reward as the primary figure of merit.
-For each saved global checkpoint we freeze the weights, play a fixed set of
-in-sample scenarios, and convert the SINR each network achieves on its final
-channel into a Shannon rate
-\begin{equation}
-R^{n}=B\log_{2}\!\bigl(1+\mathrm{SINR}^{n}\bigr),\qquad B=2~\mathrm{MHz},
+R^{n}_{j} = B\log_{2}\!\bigl(1+\mathrm{SINR}^{n}_{j,c^{n}}\bigr),
 \label{eq:shannon}
 \end{equation}
-averaged over the users of network $\mathcal{N}^{n}$.
-Fig.~\ref{fig:throughput} reports the network-mean rate as a function of the
-training round for \FedAvg{} and \FedProx{} (mean $\pm$ std over three seeds).
-Panel~(a) shows the absolute Shannon throughput in Mbps; panel~(b) normalizes
-each curve by its final-round value $R(T)$, so that the learning dynamics are
-visible on a common scale. Both methods climb toward their operating point
-within the first few hundred rounds and then stabilize, confirming that the
-federated policies translate improving value estimates into higher delivered
-throughput.
+where $B$ is the channel bandwidth. The reported throughput is averaged over the
+users, participating networks, and evaluation scenarios.
+
+Finally, the trained models are evaluated for $N\in\{2,\dots,15\}$ using $30$
+independent games for each network size, for a total of $420$ evaluation games
+per method.
+
+%------------------------------------------------------------------------------
+\subsection{Training Dynamics and Parameter Selection}
+\label{subsec:exp_dynamics}
+%------------------------------------------------------------------------------
+
+We first examine the evolution of the achieved Shannon throughput during
+federated training. For each saved global-model checkpoint, we fix the model
+parameters and evaluate the resulting spectrum allocation over a common set of
+in-sample scenarios. Fig.~\ref{fig:throughput} reports the network-average
+throughput as a function of the communication round for \FedAvg{} and \FedProx{}
+(mean $\pm$ standard deviation over three independent runs). Both methods
+improve rapidly during the first few hundred rounds and then approach their
+respective operating regions. \FedAvg{} subsequently exhibits relatively little
+change, whereas \FedProx{} shows a modest improvement during the later training
+rounds.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{campaign/throughput_vs_round.png}
-\caption{Shannon throughput of the learned allocation.
-(a)~Absolute rate $B\log_{2}(1+\mathrm{SINR})$ in Mbps
-(light smoothing; faint lines show the raw mean).
-(b)~Normalized learning curve $R(t)/R(T)$, where $T$ is the final training
-round. Mean $\pm$ std over $3$ seeds; $B=2$~MHz.}
+\includegraphics[width=\columnwidth]{campaign/throughput_vs_round.pdf}
+\caption{Achievable user rate of the learned allocation. (a)~Absolute user rate
+in Mbps. (b)~Normalized learning curve $R(t)/R(T)$, where $T$ is the final
+training round. Mean $\pm$ std over $3$ seeds.}
 \label{fig:throughput}
 \end{figure}
 
-The number of local steps $E$ between aggregations is the main free parameter
-of Algorithm~\ref{alg:frl}. Fig.~\ref{fig:e_sweep} sweeps
-$E\in\{1,2,5,10,15,20,40,60,80,120,200,300\}$ for \FedProx{} ($\mu=0.01$)
-and scores the final global model of each arm on composite channel quality
-and Shannon throughput. The operating point used throughout the rest of the
-paper is $E=10$, selected as the best trade-off on this dense grid; both much
-shorter and much longer local phases lose measurable quality, consistent with
-the bias--variance trade-off that \FedProx{} is designed to regularize.
-
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{campaign/e_sweep.png}
+\includegraphics[width=\columnwidth]{campaign/e_sweep.pdf}
 \caption{Sensitivity of \FedProx{} ($\mu=0.01$) to the number of local steps
-$E$ over the dense grid
-$\{1,2,5,10,15,20,40,60,80,120,200,300\}$.
-Left: composite channel quality
-$\mathbb{E}[(\mathrm{CQ}+\min_{\mathrm{CQ}})/2]$. Right: Shannon throughput
-[Mbps]. The dashed line marks the chosen operating point $E=10$; the star
-marks the empirical maximum of each panel.}
+$E$ over the dense grid $\{1,2,5,10,15,20,40,60,80,120,200,300\}$. Left:
+composite channel quality $\mathbb{E}[(\mathrm{CQ}+\min_{\mathrm{CQ}})/2]$.
+Right: User rate [Mbps]. Star shaped markers highlight the pick value in each
+plot, while the dashed vertical line indicates the selected operating point
+($E=10$).}
 \label{fig:e_sweep}
 \end{figure}
 
-Two remarks are important for interpretation. First, the DeepMellow training
-reward is a surrogate used only during learning; the operational objectives of
-interest are CQ, $\min$\,CQ, WS, and the Shannon rate of~\eqref{eq:shannon}
-(Section~\ref{subsec:exp_paper}). Second, the federated runs use $\rho=1$ and
-therefore never observe neighbors' personal rewards during learning, whereas
-CTDE benefits from the social term ($\rho=0.7$). Under that stricter
-constraint, matching or approaching---not exceeding---CTDE on channel-quality
-metrics is the success criterion.
+We next examine the number of local update steps $E$ performed between
+consecutive model aggregations. Fig.~\ref{fig:e_sweep} evaluates
+$E\in\{1,2,5,10,15,20,40,60,80,120,200,300\}$ for \FedProx{} with $\mu=0.01$.
+For each value of $E$, the final global model is evaluated in terms of composite
+channel quality and Shannon throughput. The results show that neither very small
+nor very large values of $E$ provide the best performance across the two
+measures. In particular, $E=10$ provides a favorable operating point and is
+therefore used in the remaining experiments.
 
 %------------------------------------------------------------------------------
 \subsection{Performance Comparison}
-\label{subsec:exp_paper}
+\label{subsec:exp_comparison}
 %------------------------------------------------------------------------------
 
-We now compare \OURS{} against the main benchmark algorithms for this model.
-As an upper bound, we include a \emph{centralized graph-coloring} allocator,
-extended to overlapping channels by grouping channels into
-interference-compatible sets and solving the resulting assignment with an
-iterative local search; it is centralized and therefore not implementable in a
-distributed system. The distributed
-comparisons are: (i) \CARLTON{} itself (PyTorch CTDE), with and without the
-post-processing threshold $\varphi$ that suppresses a channel switch unless it
-improves CQ by at least $\varphi$; (ii) the Jamming Avoidance Response (JAR)
-heuristic as implemented in~\cite{cohen2024carlton}, a bio-inspired scheme that
-shifts the carrier by $\pm 2$~MHz only when the move improves CQ by at least
-$0.05$, which is the state of the art for this model among non-learning
-methods; (iii) the multi-agent DDQN allocator
-MADDQN-DCA~\cite{adeogun2023distributed}; (iv) the deep recurrent RL scheme
-IDSA~\cite{kaur2023deep}; and (v) the Random Agent
-(RA)~\cite{cohen2017distributed}, which draws an initial
-channel and never switches. All algorithms are assessed on the same $420$-game
-sweep ($30$ games for each $N\in\{2,\dots,15\}$).
-Figs.~\ref{fig:fig15_bars}--\ref{fig:fig13_curves} summarize the outcome.
+We compare the two implementations of the proposed framework, \FASCIAFA{} and
+\FASCIAFP{}, with three reference methods. The centralized CTDE implementation
+of \CARLTON{}~\cite{cohen2024carlton} serves as the learning benchmark, while
+Jamming Avoidance Response (JAR) and the Random Agent (RA) provide distributed
+references. JAR~\cite{cohen2024carlton} switches to an adjacent channel only when
+the change improves the channel quality by at least $0.05$, whereas
+RA~\cite{cohen2017distributed} selects an initial channel and retains it
+throughout the scenario. All methods are evaluated over the same $420$ games,
+comprising $30$ independent games for each $N\in\{2,\dots,15\}$.
+
+Fig.~\ref{fig:fig15_bars} first provides an aggregate comparison by separating
+the evaluation into two network-density regimes. The in-sample regime contains
+$N\leq 7$, corresponding to network densities represented during training. In
+this regime, CTDE achieves an average composite channel quality of approximately
+$0.99$, while \FASCIAFA{} and \FASCIAFP{} both achieve approximately $0.98$.
+Thus, both federated implementations closely approach the centralized learning
+benchmark over the range of network densities represented during training. JAR
+achieves approximately $0.94$, whereas RA obtains $0.60$.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{campaign/fig15_composite_bars.png}
-\caption{In-sample versus out-of-sample composite channel quality
-$\mathbb{E}[(\mathrm{CQ}+\min_{\mathrm{CQ}})/2]$. In-sample: $N\leq 7$;
-out-of-sample: $N>7$.}
+\includegraphics[width=\columnwidth]{campaign/fig15_composite_bars.pdf}
+\caption{In-sample and out-of-sample composite channel quality. The in-sample
+results average over network densities represented during training ($N\leq 7$),
+whereas the out-of-sample results average over unseen network densities
+($N>7$).}
 \label{fig:fig15_bars}
 \end{figure}
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{campaign/fig13_composite_vs_n.png}
-\caption{Composite channel quality versus number of networks. The dashed line
-marks the training support $N\leq 7$.}
+\includegraphics[width=\columnwidth]{campaign/fig13_composite_vs_n.pdf}
+\caption{Composite channel quality versus the number of networks. The dashed
+line separates network densities represented during training ($N\leq 7$) from
+unseen network densities ($N>7$).}
 \label{fig:fig13_curves}
 \end{figure}
 
-The in-sample result is the central one. Fig.~\ref{fig:fig15_bars} shows
-the PyTorch CTDE baseline at $0.983$, with \FedAvg{} and \FedProx{} at
-$0.982$ and $0.978$---matching the centralized learner to within the metric
-resolution, and matching the $0.98$ reported for \CARLTON{} and the $0.99$
-graph-coloring bound in~\cite{cohen2024carlton}. Federated training therefore
-keeps pace with pooled-experience CTDE on the domain it was trained on, while
-never pooling raw sensing data and while learning from a strictly local reward
-($\rho=1$). This is the expected best case: aggregating parameters instead of
-experience cannot create information that pooled training does not already
-have, so staying within a fraction of a percent of CTDE---not surpassing
-it---is the meaningful outcome.
+The right group of bars in Fig.~\ref{fig:fig15_bars} evaluates generalization to
+the unseen network-density regime $N>7$, up to $N=15$. The average composite
+channel quality is approximately $0.86$ for CTDE, $0.84$ for \FASCIAFA{}, and
+$0.85$ for \FASCIAFP{}. Although performance decreases relative to the in-sample
+regime as more networks compete for the same $K=10$ channels, both federated
+implementations remain close to the centralized benchmark. In particular,
+\FASCIAFP{} is within approximately $0.01$ of CTDE when averaged over the unseen
+network densities. The corresponding values for JAR and RA decrease to
+approximately $0.62$ and $0.31$, respectively, indicating a substantially larger
+degradation as the network density increases.
 
-Fig.~\ref{fig:fig13_curves} resolves the same comparison as a function of $N$.
-CTDE leads by a thin margin across most of the sweep, and both federated
-methods stay well above JAR and RA for every network count. Out-of-sample
-($N>7$) the all-sample gap remains small: CTDE attains a composite of
-$0.853$ against $0.851$ for \FedProx{} and $0.841$ for \FedAvg{}. Federation
-thus retains the same operating regime as CTDE under generalization to network
-counts never seen in training, without claiming an information-theoretic
-advantage over the centralized learner.
+Fig.~\ref{fig:fig13_curves} complements these aggregate results by reporting the
+composite channel quality separately for every network size
+$N\in\{2,\dots,15\}$. The vertical dashed line separates the network densities
+represented during training ($N\leq 7$) from those not encountered during
+training ($N>7$). Within the training regime, CTDE, \FASCIAFA{}, and \FASCIAFP{}
+exhibit very similar performance, with composite channel quality remaining close
+to one for the smaller network configurations. As $N$ increases beyond the
+training range, the performance of all three learning-based methods gradually
+decreases. Nevertheless, both \FASCIA{} implementations continue to closely
+track CTDE throughout the out-of-sample range, demonstrating that the federated
+model generalizes to network densities not represented during training.
 
-The remaining metrics of Subsection~\ref{subsec:exp_metrics} complete the
-picture. Averaged over the sweep, CTDE, \FedAvg{}, and \FedProx{} all attain
-$\mathrm{WS}$ near $0.931$, above $0.910$ for JAR and $0.818$ for RA. Their
-convergence-time scores ($0.931$--$0.933$) sit just below JAR ($0.945$) and RA
-($0.960$)---both of which converge quickly only because they barely move.
-\OURS{} therefore reaches near-CTDE channel quality without paying for it in
-spectrum mobility, and without needing the post-processing threshold
-$\varphi$ that~\cite{cohen2024carlton} introduces to recover convergence time.
+\begin{table}[!t]
+\centering
+\caption{Average convergence-time score and weighted-score performance}
+\label{tab:cts_ws}
+\begin{tabular}{@{}lcc@{}}
+\toprule
+\textbf{Method} & \textbf{CTS} & \textbf{WS} \\
+\midrule
+CTDE & $0.933$ & $0.931$ \\
+\FASCIAFA{} & $0.933$ & $0.930$ \\
+\FASCIAFP{} & $0.933$ & $0.930$ \\
+JAR & $0.945$ & $0.910$ \\
+RA & $0.960$ & $0.818$ \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Finally, we caution against reading differences in the DeepMellow training
-reward as evidence that federation is the stronger learner. Federated and
-centralized runs optimize that surrogate under different $\rho$; the
-operational claim of this paper rests on
-Figs.~\ref{fig:fig15_bars}--\ref{fig:fig13_curves}, where CTDE
-(\CARLTON{}) is slightly ahead overall and \OURS{} remains competitive under a
-strictly stronger privacy constraint.
+The per-network-density results also clarify the increasing separation from JAR
+and RA algorithms. JAR remains below \FASCIA{} over the evaluated range, with the
+gap generally increasing for denser configurations, while RA exhibits a
+substantially larger degradation. At $N=15$, for example, the composite channel
+quality remains approximately $0.70$ for CTDE and the two \FASCIA{}
+implementations, compared with approximately $0.47$ for JAR and $0.24$ for RA.
+Hence, the aggregate out-of-sample results in Fig.~\ref{fig:fig15_bars} are not
+driven by only a small subset of network sizes; Fig.~\ref{fig:fig13_curves}
+shows that the federated implementations remain close to the centralized
+benchmark across the full range of unseen network densities.
+
+Table~\ref{tab:cts_ws} complements the channel-quality results by comparing the
+convergence-time score (CTS) and weighted score (WS). \FASCIAFA{}, \FASCIAFP{}
+and CTDE achieve a CTS of approximately $0.933$, indicating essentially
+comparable convergence behavior. JAR and RA attain higher CTS values of $0.945$
+and $0.960$, respectively, and therefore stabilize somewhat faster. However, this
+advantage does not translate into better overall spectrum-coordination
+performance. \FASCIAFA{} and \FASCIAFP{} both achieve a WS of $0.930$, nearly
+identical to the $0.931$ obtained by CTDE and higher than the $0.910$ and
+$0.818$ obtained by JAR and RA, respectively.
+
+Taken together, Figs.~\ref{fig:fig15_bars}--\ref{fig:fig13_curves} and
+Table~\ref{tab:cts_ws} show that \FASCIA{} preserves performance close to the
+centralized CTDE benchmark across both network densities represented during
+training and denser configurations not encountered during training. This
+behavior is achieved while retaining locally generated interaction experience at
+the network managers and coordinating learning through federated model
+aggregation rather than centralized experience collection.
 
 %==============================================================================
 \section{Conclusion}
 \label{sec:conclusion}
 %==============================================================================
 
-We presented \OURS{}, a federated deep reinforcement learning framework for
-SINR-aware distributed dynamic channel allocation under inter-carrier
-interference. By replacing the global replay memory of CTDE with private,
-persistent per-client buffers and aggregating only model parameters via
-\FedAvg{} or \FedProx{}, the framework removes the need to export raw sensing
-histories while retaining a fully decentralized execution phase. Each network
-manager thus acts as a closed-loop agent with private memory and
-parameter-only coordination---a privacy-preserving instance of multi-agent
-edge intelligence for spectrum management. On the channel-quality metrics
-$\mathbb{E}[(\mathrm{CQ}+\min\mathrm{CQ})/2]$ and WS, evaluated over $420$
-games per method against RA, JAR, and a PyTorch CTDE (\CARLTON{}) baseline,
-the centralized learner remains slightly ahead ($0.909$ versus $0.905$
-all-sample composite for \FedProx{}; in-sample $0.983$ versus $0.978$), while
-\OURS{} stays in the same regime without sharing raw sensing data. Federation
-is therefore a practical path to data sovereignty in this setting: it does not
-claim to outperform \CARLTON{}, but trades a thin margin against CTDE for a
-strictly stronger privacy constraint.
-%==============================================================================
-\begin{thebibliography}{99}
+We presented \FASCIA{}, a federated agentic AI framework for interference-aware
+adaptive spectrum coordination. In \FASCIA{}, each network manager operates as
+an autonomous AI agent that learns from locally generated interaction experience
+and makes its spectrum decisions locally, while coordination across agents is
+achieved through periodic federated model aggregation. By replacing centralized
+experience collection with persistent local replay and model-level coordination,
+\FASCIA{} enables collaborative learning across interference-coupled networks
+without pooling their locally generated interaction experience.
 
-\bibitem{cohen2024carlton}
-Y.~Cohen, T.~Gafni, R.~Greenberg, and K.~Cohen,
-``SINR-aware deep reinforcement learning for distributed dynamic channel
-allocation in cognitive interference networks,''
-\emph{arXiv preprint arXiv:2402.17773}, 2024.
+The proposed framework combines Mellowmax-based local value learning with
+federated training and proximal regularization to accommodate heterogeneous and
+interference-coupled local experience. The resulting \FASCIAFA{} and \FASCIAFP{}
+implementations achieve spectrum-coordination performance close to the
+centralized CTDE benchmark while consistently outperforming existing
+distributed methods. Importantly, this behavior extends beyond the network
+densities represented during training, demonstrating that the learned federated
+model can generalize to denser interference environments while maintaining
+effective decentralized spectrum decisions.
 
-\bibitem{mishra2006overlapped}
-A.~Mishra, V.~Shrivastava, S.~Banerjee, and W.~Arbaugh,
-``Partially overlapped channels not considered harmful,''
-in \emph{Proc. ACM SIGMETRICS}, 2006, pp.~63--74.
+Overall, the results demonstrate that federated model-level coordination can
+provide an effective alternative to centralized training for adaptive spectrum
+coordination. \FASCIA{} retains the benefits of collaborative learning while
+allowing interaction experience to remain at the individual network managers and
+preserving decentralized execution. These findings support federated agentic AI
+as a promising approach for scalable and adaptive spectrum coordination in
+distributed, interference-coupled wireless networks.
 
-\bibitem{blum2003metaheuristics}
-C.~Blum and A.~Roli,
-``Metaheuristics in combinatorial optimization: Overview and conceptual
-comparison,'' \emph{ACM Computing Surveys}, vol.~35, no.~3, pp.~268--308, 2003.
-
-\bibitem{naparstek2019deep}
-O.~Naparstek and K.~Cohen,
-``Deep multi-user reinforcement learning for distributed dynamic spectrum
-access,'' \emph{IEEE Trans. Wireless Commun.}, vol.~18, no.~1, pp.~310--323,
-2019.
-
-\bibitem{adeogun2023distributed}
-R.~Adeogun and G.~Berardinelli,
-``Distributed channel allocation for mobile 6G subnetworks via multi-agent deep
-Q-learning,'' in \emph{Proc. IEEE Wireless Communications and Networking
-Conference (WCNC)}, 2023, pp.~1--6.
-
-\bibitem{kaur2023deep}
-A.~Kaur, J.~Thakur, M.~Thakur, K.~Kumar, A.~Prakash, and R.~Tripathi,
-``Deep recurrent reinforcement learning-based distributed dynamic spectrum
-access in multichannel wireless networks with imperfect feedback,''
-\emph{IEEE Trans. Cogn. Commun. Netw.}, vol.~9, no.~2, pp.~281--292, 2023.
-
-\bibitem{du2022multi}
-X.~Du, T.~Wang, Q.~Feng, C.~Ye, T.~Tao, L.~Wang, Y.~Shi, and M.~Chen,
-``Multi-agent reinforcement learning for dynamic resource management in 6G in-X
-subnetworks,'' \emph{IEEE Trans. Wireless Commun.}, vol.~22, no.~3,
-pp.~1900--1914, 2023.
-
-\bibitem{kim2019deepmellow}
-S.~Kim, K.~Asadi, M.~Littman, and G.~Konidaris,
-``DeepMellow: Removing the need for a target network in deep Q-learning,''
-in \emph{Proc. Int. Joint Conf. Artificial Intelligence (IJCAI)}, 2019,
-pp.~2733--2739.
-
-\bibitem{asadi2017alternative}
-K.~Asadi and M.~L. Littman,
-``An alternative softmax operator for reinforcement learning,''
-in \emph{Proc. Int. Conf. Machine Learning (ICML)}, 2017, pp.~243--252.
-
-\bibitem{goldsmith2005wireless}
-A.~Goldsmith,
-\emph{Wireless Communications}.
-Cambridge, U.K.: Cambridge Univ. Press, 2005.
-
-\bibitem{egli1957radio}
-J.~J. Egli,
-``Radio propagation above 40 Mc over irregular terrain,''
-\emph{Proc. IRE}, vol.~45, no.~10, pp.~1383--1391, 1957.
-
-\bibitem{cohen2017distributed}
-K.~Cohen, A.~Nedi\'{c}, and R.~Srikant,
-``Distributed learning algorithms for spectrum sharing in spatial random access
-wireless networks,'' \emph{IEEE Trans. Autom. Control}, vol.~62, no.~6,
-pp.~2854--2869, 2017.
-
-\bibitem{mcmahan2017fedavg}
-B.~McMahan, E.~Moore, D.~Ramage, S.~Hampson, and B.~A. y~Arcas,
-``Communication-efficient learning of deep networks from decentralized data,''
-in \emph{Proc. Int. Conf. Artificial Intelligence and Statistics (AISTATS)},
-2017, pp.~1273--1282.
-
-\bibitem{kairouz2021advances}
-P.~Kairouz \emph{et al.},
-``Advances and open problems in federated learning,''
-\emph{Foundations and Trends in Machine Learning}, vol.~14, no.~1--2,
-pp.~1--210, 2021.
-
-\bibitem{arjoune2019comprehensive}
-Y.~Arjoune and N.~Kaabouch,
-``A comprehensive survey on spectrum sensing in cognitive radio networks: Recent
-advances, new challenges, and future research directions,''
-\emph{Sensors}, vol.~19, no.~1, p.~126, 2019.
-
-\bibitem{sutton2018reinforcement}
-R.~S. Sutton and A.~G. Barto,
-\emph{Reinforcement Learning: An Introduction}, 2nd~ed.
-Cambridge, MA, USA: MIT Press, 2018.
-
-\bibitem{he2015delving}
-K.~He, X.~Zhang, S.~Ren, and J.~Sun,
-``Delving deep into rectifiers: Surpassing human-level performance on
-ImageNet classification,''
-in \emph{Proc. IEEE Int. Conf. Computer Vision (ICCV)}, 2015, pp.~1026--1034.
-
-\bibitem{li2020fedprox}
-T.~Li, A.~K. Sahu, M.~Zaheer, M.~Sanjabi, A.~Talwalkar, and V.~Smith,
-``Federated optimization in heterogeneous networks,''
-in \emph{Proc. Machine Learning and Systems (MLSys)}, vol.~2, 2020,
-pp.~429--450.
-
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
 
 \end{document}

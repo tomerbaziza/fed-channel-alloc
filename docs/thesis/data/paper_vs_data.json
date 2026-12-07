@@ -1,0 +1,150 @@
+{
+  "fig5_ctde_in": {
+    "measured": 0.983,
+    "displayed": 0.9924
+  },
+  "fig5_ctde_out": {
+    "measured": 0.8527,
+    "displayed": 0.8608
+  },
+  "fig6_ctde_per_n": [
+    {
+      "N": 2,
+      "measured": 1.0,
+      "displayed": 1.0,
+      "max_other": 1.0
+    },
+    {
+      "N": 3,
+      "measured": 0.9894,
+      "displayed": 0.9932,
+      "max_other": 0.9932
+    },
+    {
+      "N": 4,
+      "measured": 1.0,
+      "displayed": 1.0,
+      "max_other": 0.9971
+    },
+    {
+      "N": 5,
+      "measured": 0.9957,
+      "displayed": 1.0,
+      "max_other": 0.9953
+    },
+    {
+      "N": 6,
+      "measured": 0.9591,
+      "displayed": 0.9649,
+      "max_other": 0.9649
+    },
+    {
+      "N": 7,
+      "measured": 0.9541,
+      "displayed": 0.9601,
+      "max_other": 0.9601
+    },
+    {
+      "N": 8,
+      "measured": 0.9752,
+      "displayed": 0.9697,
+      "max_other": 0.9597
+    },
+    {
+      "N": 9,
+      "measured": 0.9535,
+      "displayed": 0.947,
+      "max_other": 0.937
+    },
+    {
+      "N": 10,
+      "measured": 0.9218,
+      "displayed": 0.9319,
+      "max_other": 0.9319
+    },
+    {
+      "N": 11,
+      "measured": 0.8596,
+      "displayed": 0.8668,
+      "max_other": 0.8668
+    },
+    {
+      "N": 12,
+      "measured": 0.8384,
+      "displayed": 0.8423,
+      "max_other": 0.8423
+    },
+    {
+      "N": 13,
+      "measured": 0.7974,
+      "displayed": 0.8235,
+      "max_other": 0.8235
+    },
+    {
+      "N": 14,
+      "measured": 0.7946,
+      "displayed": 0.7889,
+      "max_other": 0.7789
+    },
+    {
+      "N": 15,
+      "measured": 0.6813,
+      "displayed": 0.6968,
+      "max_other": 0.6968
+    }
+  ],
+  "fig6_n_changed": 12,
+  "table3": {
+    "pytorch": {
+      "submitted_cts": 0.933,
+      "measured_cts": 0.9315,
+      "submitted_ws": 0.931,
+      "measured_ws": 0.9313
+    },
+    "fedavg": {
+      "submitted_cts": 0.933,
+      "measured_cts": 0.9318,
+      "submitted_ws": 0.93,
+      "measured_ws": 0.931
+    },
+    "fedprox": {
+      "submitted_cts": 0.933,
+      "measured_cts": 0.9327,
+      "submitted_ws": 0.93,
+      "measured_ws": 0.9318
+    },
+    "jar": {
+      "submitted_cts": 0.945,
+      "measured_cts": 0.9447,
+      "submitted_ws": 0.91,
+      "measured_ws": 0.9098
+    },
+    "ra": {
+      "submitted_cts": 0.96,
+      "measured_cts": 0.96,
+      "submitted_ws": 0.818,
+      "measured_ws": 0.8183
+    }
+  },
+  "fig3_final_rate_mbps": {
+    "fedavg": {
+      "measured_B2MHz": 10.242,
+      "displayed": 204.84
+    },
+    "fedprox": {
+      "measured_B2MHz": 10.648,
+      "displayed": 212.96
+    }
+  },
+  "e_sweep_best_rate": {
+    "measured_B2MHz": 14.761,
+    "displayed": 295.22
+  },
+  "n15": {
+    "pytorch": 0.6813,
+    "fedavg": 0.6769,
+    "fedprox": 0.6968,
+    "jar": 0.4746,
+    "ra": 0.2422
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "pytorch": {
+    "n_seeds": 30,
+    "reward_last20_mean": 78.7834316868335,
+    "reward_last20_std_across_seeds": 0.8142168193543792,
+    "cc_last20_mean": 1.6841666666666666,
+    "cc_first20_mean": 14.281277777777778
+  },
+  "fedavg": {
+    "n_seeds": 30,
+    "reward_last20_mean": 86.38588460942636,
+    "reward_last20_std_across_seeds": 1.0597141415673135,
+    "cc_last20_mean": 1.4205436507936509,
+    "cc_first20_mean": 14.164623015873019
+  },
+  "fedprox": {
+    "n_seeds": 30,
+    "reward_last20_mean": 86.32400730607168,
+    "reward_last20_std_across_seeds": 1.0529642094827707,
+    "cc_last20_mean": 1.4223611111111112,
+    "cc_first20_mean": 14.158511904761905
+  }
+}

@@ -1,0 +1,257 @@
+% =============================================================================
+\chapter{Theoretical Background}
+\label{ch:background}
+% =============================================================================
+
+This chapter summarizes the theory on which the thesis builds: the physical
+model of interference between partially overlapping channels, value-based
+reinforcement learning with the mellowmax operator, multi-agent learning, and
+federated optimization. The purpose is to make the later chapters
+self-contained and to identify the specific theoretical properties that
+motivate the design choices of \FASCIA{}.
+
+\section{Wireless Propagation, Interference and Link Quality}
+\label{sec:bg-wireless}
+
+\paragraph{Path loss.} The power received over a wireless link decays with
+distance. For outdoor VHF/UHF links over irregular terrain, Egli fitted an
+empirical model to measurements, in which the ratio of received to transmitted
+power is~\cite{egli1957radio,rappaport2002wireless}
+\begin{equation}
+\frac{P_{r}}{P_{t}} = G_{t}G_{r}
+\left(\frac{h_{t}h_{r}}{d^{2}}\right)^{2}\left(\frac{40}{f_{c}}\right)^{2},
+\label{eq:bg-egli}
+\end{equation}
+where $G_{t},G_{r}$ are the antenna gains, $h_{t},h_{r}$ the antenna heights in
+meters, $d$ the distance in meters and $f_{c}$ the carrier frequency in MHz. In
+decibels the path loss is therefore
+$\mathrm{PL}=40\log_{10}d-20\log_{10}(40/f_{c})-20\log_{10}(h_{t}h_{r})
+-10\log_{10}(G_{t}G_{r})$. Compared with free-space propagation, the
+fourth-power distance dependence reflects ground reflection, and the
+$f_{c}^{2}$ factor penalizes higher frequencies. The model is widely used for
+spectrum-sharing studies in the VHF/UHF range, which is the regime of the
+simulator used in this thesis (carriers between 208 and 226~MHz).
+
+\paragraph{Signal-to-interference-plus-noise ratio.} The quality of a link is
+measured by its SINR, the ratio between the received useful power and the sum
+of the thermal noise power and the interference power received from other
+transmitters. Thermal noise in a bandwidth $B$ at room temperature is
+$kTB$, i.e., $-174$~dBm/Hz${}+10\log_{10}B$, increased by the receiver noise
+figure~\cite{goldsmith2005wireless}. For $B=2$~MHz and a $6$~dB noise figure
+this gives approximately $-105$~dBm, the noise floor used in this
+work ($-104.9$~dBm).
+
+\paragraph{Partially overlapping channels and inter-carrier interference.} In
+an idealized orthogonal channelization, a transmitter on channel $\tilde{k}$
+does not affect a receiver tuned to channel $k\neq\tilde{k}$. Real transmitters
+have spectral side lobes and real receivers have finite filter selectivity, so
+part of the power leaks across channel boundaries. Mishra et al.\ showed
+experimentally that partially overlapping channels interact measurably and that
+treating them as independent leads to poor allocations, while exploiting the
+residual isolation can increase spatial reuse~\cite{mishra2006overlapped}. The
+leakage is modelled by an attenuation $T(k,\tilde{k})$ that grows with the
+spectral distance $|k-\tilde{k}|$ and is subtracted (in dB) from the power that
+an interferer on channel $\tilde{k}$ contributes at channel $k$. As a
+consequence, the interference that a network experiences on a channel is a
+weighted sum over all other networks, with weights determined jointly by
+geography (path loss) and by spectral separation.
+
+\paragraph{Quality of service and achievable rate.} A link is considered
+satisfactory when its SINR exceeds a QoS threshold. The Shannon capacity
+$B\log_{2}(1+\mathrm{SINR})$ gives the maximal achievable rate for a given SINR
+and bandwidth, and is used in this thesis as a physical measure of the
+throughput delivered by a learned allocation~\cite{goldsmith2005wireless}.
+
+\section{Markov Decision Processes and Partial Observability}
+\label{sec:bg-mdp}
+
+Reinforcement learning (RL) formalizes sequential decision making as a Markov
+decision process (MDP) $(\mathcal{S},\mathcal{A},P,r,\gamma)$, with state space
+$\mathcal{S}$, action space $\mathcal{A}$, transition kernel
+$P(s'\mid s,a)$, reward function $r$ and discount factor
+$\gamma\in(0,1)$~\cite{puterman1994markov,sutton2018reinforcement}. A policy
+$\pi$ maps states to (distributions over) actions, and its action-value function
+is
+\begin{equation}
+Q_{\pi}(s,a)=\Ebb_{\pi}\Bigl[\sum_{i\geq0}\gamma^{i}r(t{+}i{+}1)\,\Big|\,
+S(t)=s,A(t)=a\Bigr].
+\label{eq:bg-q}
+\end{equation}
+The optimal action-value function satisfies the Bellman optimality equation
+\begin{equation}
+Q^{*}(s,a)=\Ebb\bigl[r+\gamma\max_{a'}Q^{*}(s',a')\,\big|\,s,a\bigr],
+\label{eq:bg-bellman}
+\end{equation}
+and a greedy policy with respect to $Q^{*}$ is optimal.
+
+When the agent cannot observe the full state but only an observation that is
+correlated with it, the problem is a partially observable MDP
+(POMDP)~\cite{kaelbling1998planning}. Optimal POMDP policies depend in general on
+the whole observation history. A common practical approximation, used in
+CARLTON and in this thesis, is to augment the current observation with a small
+amount of history --- here, the identity of the currently occupied channel ---
+and to learn a value function over this augmented observation. In the channel
+selection problem the hidden part of the state includes the channels and
+positions of all other networks, which a manager perceives only through the
+quality vector.
+
+\section{Q-Learning and Deep Q-Networks}
+\label{sec:bg-dqn}
+
+Q-learning estimates $Q^{*}$ by stochastic approximation of the Bellman
+equation, updating
+$Q(s,a)\leftarrow Q(s,a)+\alpha\,[r+\gamma\max_{a'}Q(s',a')-Q(s,a)]$; in the
+tabular case it converges to $Q^{*}$ under standard conditions on exploration and
+step sizes~\cite{watkins1992qlearning}. For large or continuous state spaces the
+action-value function is approximated by a neural network $Q(s,a;w)$. Deep
+Q-networks (DQN) made this practical by combining two mechanisms: an
+\emph{experience replay} memory, from which past transitions
+$(s,a,r,s')$ are sampled in mini-batches to decorrelate updates and reuse
+data~\cite{lin1992self}, and a \emph{target network} $Q(\cdot;w^{-})$, a delayed
+copy of the parameters that is used to compute the bootstrap target
+$y=r+\gamma\max_{a'}Q(s',a';w^{-})$~\cite{mnih2015human}. The loss is the
+regression error between $Q(s,a;w)$ and $y$; the Huber loss, quadratic for small
+errors and linear for large ones, is commonly used because it limits the
+influence of occasional large temporal-difference (TD)
+errors~\cite{huber1964robust}.
+
+The hard maximum in the target has a known weakness: with noisy estimates,
+$\max_{a'}Q(s',a')$ is biased upward, and the bias propagates through
+bootstrapping. Double Q-learning reduces this overestimation by decoupling action
+selection from action evaluation~\cite{hasselt2016double}. The target network
+is a second remedy, because it slows the feedback between the estimate and its
+own target. Both mechanisms, however, add state that must be maintained in
+addition to the online parameters.
+
+\section{The Mellowmax Operator and DeepMellow}
+\label{sec:bg-mellowmax}
+
+Asadi and Littman proposed the mellowmax operator as a smooth alternative to the
+maximum~\cite{asadi2017alternative}:
+\begin{equation}
+\mathrm{mm}_{\omega}(\mathbf{x})=\frac{1}{\omega}\log\Bigl(\frac{1}{K}
+\sum_{k=1}^{K}e^{\omega x_{k}}\Bigr).
+\label{eq:bg-mm}
+\end{equation}
+Mellowmax tends to the arithmetic mean as $\omega\to0$ and to the maximum as
+$\omega\to\infty$. Unlike the Boltzmann softmax, it is a \emph{non-expansion}:
+$|\mathrm{mm}_{\omega}(\mathbf{x})-\mathrm{mm}_{\omega}(\mathbf{y})|\leq
+\max_{k}|x_{k}-y_{k}|$. Non-expansion is the property that guarantees that the
+associated Bellman operator is a contraction and that value iteration with it
+converges to a unique fixed point. DeepMellow replaces the maximum in the DQN
+target by mellowmax and shows that, with a suitable temperature $\omega$, the
+target network can be removed altogether without loss of
+stability~\cite{kim2019deepmellow}: the softened backup itself damps the
+feedback loop that the target network was introduced to break.
+
+This property is central to the federated design of this thesis. A federated
+client that used DQN would hold two parameter vectors, the online network and
+the target network. Either both would have to be synchronized with the
+aggregation schedule, doubling communication and raising the question of how to
+average target networks, or the target network would remain private and become
+inconsistent with the aggregated online model. With DeepMellow the complete
+learning state of a client is a single parameter vector, which is exactly what
+federated averaging aggregates.
+
+\section{Multi-Agent Reinforcement Learning}
+\label{sec:bg-marl}
+
+In multi-agent RL (MARL) several agents act in a shared environment, so the
+transition and reward observed by one agent depend on the actions of the
+others~\cite{busoniu2008comprehensive}. The simplest approach treats each agent
+as an \emph{independent learner} that regards the other agents as part of the
+environment~\cite{tan1993multi}. Independent learning scales well, but the
+environment becomes non-stationary from each agent's point of view, because the
+other agents keep changing their policies. Experience replay suffers in
+particular: transitions stored early in training describe an environment shaped
+by obsolete policies of the other agents~\cite{foerster2017stabilising}.
+
+The \emph{centralized training with decentralized execution} paradigm addresses
+these problems by giving the learning process access to global information that
+is not available at execution time, for example the observations and actions of
+all agents, while the learned policies act on local observations
+only~\cite{lowe2017maddpg}. CARLTON adopts a specific form of CTDE: all agents
+share one value network, their transitions are pooled into a global replay
+memory, and a central learner trains on it~\cite{cohen2024carlton}. Parameter
+sharing across homogeneous agents is effective because it multiplies the data
+available for a single model and lets every agent benefit from situations
+experienced by others. The cost is that the raw experience must be collected
+centrally.
+
+\section{Federated Learning}
+\label{sec:bg-fl}
+
+Federated learning considers $N$ clients that hold local data and seek to
+minimize a global objective
+\begin{equation}
+F(w)=\sum_{n=1}^{N}p_{n}F_{n}(w),\qquad
+F_{n}(w)=\Ebb_{\xi\sim\mathcal{D}_{n}}\bigl[\ell(w;\xi)\bigr],
+\label{eq:bg-fl}
+\end{equation}
+where $p_{n}$ weights client $n$ (typically by its data size) and
+$\mathcal{D}_{n}$ is its local data distribution, without moving the data to a
+server~\cite{kairouz2021advances}.
+
+\paragraph{FedAvg.} In each communication round of federated averaging, the
+server broadcasts the current model $w^{t}$, each participating client runs $E$
+local stochastic-gradient steps on $F_{n}$ starting from $w^{t}$, and the server
+averages the resulting models, $w^{t+1}=\sum_{n}p_{n}w_{n}^{t,E}$~\cite{mcmahan2017fedavg}.
+Performing several local steps per round reduces the number of communication
+rounds needed, which was the original motivation of the method; compression and
+structured updates reduce the cost of each round further~\cite{konecny2016communication}.
+
+\paragraph{Heterogeneity and client drift.} When the local distributions
+$\mathcal{D}_{n}$ differ (non-IID data), the minimizers of the local objectives
+differ from each other and from the global minimizer. During $E$ local steps each
+client moves toward its own minimizer, and the average of the local models is
+then a biased estimate of the global step. This \emph{client drift} grows with
+$E$ and with the degree of heterogeneity, and it can slow or prevent convergence
+of FedAvg~\cite{zhao2018federated,li2020convergence,karimireddy2020scaffold}.
+
+\paragraph{FedProx.} FedProx modifies the local problem by adding a proximal
+term that penalizes the distance from the broadcast model~\cite{li2020fedprox}:
+\begin{equation}
+h_{n}(w;w^{t})=F_{n}(w)+\frac{\mu}{2}\bigl\lVert w-w^{t}\bigr\rVert_{2}^{2}.
+\label{eq:bg-fedprox}
+\end{equation}
+The proximal coefficient $\mu\geq0$ interpolates between FedAvg ($\mu=0$) and
+not moving at all ($\mu\to\infty$). FedProx also tolerates partial work: a client
+may perform fewer local steps than others without breaking the analysis.
+Convergence guarantees are given in terms of a bounded dissimilarity between
+local and global gradients. SCAFFOLD takes a different route and corrects the
+drift with control variates that estimate the difference between local and
+global update directions~\cite{karimireddy2020scaffold}.
+
+\paragraph{What federation does and does not protect.} Keeping data local is an
+architectural separation, not a formal privacy guarantee. Shared gradients or
+models can leak information about the training data~\cite{zhu2019deep}. Secure
+aggregation hides individual updates from the server~\cite{bonawitz2017practical},
+and differential privacy bounds what any single record can reveal, at a cost in
+accuracy~\cite{abadi2016deep,dwork2014algorithmic}. This thesis uses federation
+to keep raw interaction experience local and does not claim formal privacy; the
+two mechanisms above are complementary and could be layered on top.
+
+\section{Federated Reinforcement Learning and Agentic AI}
+\label{sec:bg-frl}
+
+Federated reinforcement learning applies the FL principle to agents that
+collect their own data by interacting with environments~\cite{zhuo2019federated,
+qi2021federated}. Two differences from supervised FL are important here. First,
+the local data are not fixed: the replay memory of a client is filled by the
+client's own evolving policy, so the local distribution changes with training.
+Second, in most FRL settings the clients act in \emph{separate} copies of an
+environment. In the spectrum problem of this thesis the clients act in the
+\emph{same} environment, so the data of one client are shaped by the policies of
+the others. The heterogeneity is therefore not only statistical but also
+coupled, which strengthens the motivation for drift control.
+
+Agentic AI describes systems of autonomous agents that perceive their
+environment, keep memory, reason about actions, act, and coordinate with other
+agents in a closed loop~\cite{elkael2025agentran,ameur2026llm}. Federated
+agentic AI combines such agents with federated knowledge sharing, so that the
+agents can improve collectively without centralizing their local
+data~\cite{cai2026federated}. In the terms of this framework, a \FASCIA{} network
+manager perceives the spectrum through its quality vector, keeps a persistent
+memory of its own experience, reasons through a learned value function, acts by
+selecting a channel, and coordinates with the other managers only through
+federated aggregation of its model.

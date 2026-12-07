@@ -1,0 +1,395 @@
+% =============================================================================
+\chapter{The FASCIA Algorithm}
+\label{ch:algorithm}
+% =============================================================================
+
+This chapter develops \FASCIA{} (Federated Agentic Spectrum Coordination with
+Interference Awareness). It first explains the overall architecture and the
+reasoning behind it, then describes the local learner, the observation and
+action spaces, the reward, the persistent memories, the federated optimization
+and aggregation, the complete procedure, its cost, and finally the centralized
+benchmark against which it is evaluated.
+
+\section{Overview and Design Rationale}
+\label{sec:alg-overview}
+
+Figure~\ref{fig:alg-paradigms} contrasts the two training architectures. Under
+CTDE (left), each manager stores its transitions in a temporary buffer that is
+flushed after every episode into a global replay memory; a central learner
+samples mini-batches from this memory, performs all gradient updates and
+broadcasts the model back. Under \FASCIA{} (right), each manager keeps its
+transitions in a persistent local replay memory, performs $E$ local updates on
+it, and uploads only the resulting model; the server averages the models and
+broadcasts the result. In both architectures, execution is local.
+
+\begin{figure}[!htb]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\small,
+  box/.style   = {rounded corners=2pt, draw=black!65, fill=white,
+                  minimum width=20mm, minimum height=8mm, align=center,
+                  inner sep=3pt},
+  agent/.style = {box, fill=blue!8, draw=blue!55},
+  serverc/.style= {box, fill=red!8, draw=red!60, minimum width=36mm},
+  serverf/.style= {box, fill=green!8, draw=green!55!black, minimum width=36mm},
+  bufc/.style  = {box, fill=red!6, draw=red!55, font=\scriptsize,
+                  minimum width=20mm, minimum height=7mm},
+  buff/.style  = {box, fill=orange!10, draw=orange!70!black, font=\scriptsize,
+                  minimum width=20mm, minimum height=7mm},
+  raw/.style   = {-{Latex[length=2mm]}, draw=red!70, thick},
+  wgt/.style   = {-{Latex[length=2mm]}, draw=green!45!black, thick},
+  bcast/.style = {-{Latex[length=2mm]}, draw=blue!65, thick, dashed},
+  loc/.style   = {{Latex[length=1.6mm]}-{Latex[length=1.6mm]}, draw=black!55},
+  lbl/.style   = {font=\scriptsize, inner sep=1pt}
+]
+\begin{scope}
+  \node[serverc] (grm) at (0,0) {Global Replay Memory};
+  \node[serverc, below=6mm of grm, fill=red!14] (learner)
+        {Central Learner\\[-1pt]{\scriptsize all $N_E$ gradient updates}};
+  \node[agent] (a1) at (-3.3,3.0) {NM $1$};
+  \node[agent] (a2) at ( 0.0,3.0) {NM $2$};
+  \node[agent] (a3) at ( 3.3,3.0) {NM $N$};
+  \node[lbl]   at (1.65,3.0) {$\cdots$};
+  \node[bufc, above=4mm of a1] (d1) {Temporary buffer $\mathcal{D}^{1}$};
+  \node[bufc, above=4mm of a2] (d2) {Temporary buffer $\mathcal{D}^{2}$};
+  \node[bufc, above=4mm of a3] (d3) {Temporary buffer $\mathcal{D}^{N}$};
+  \draw[loc] (a1) -- (d1);  \draw[loc] (a2) -- (d2);  \draw[loc] (a3) -- (d3);
+  \node[lbl, red!70!black, above=1mm of d2]
+        {Local experience transferred to global memory};
+  \draw[raw] (a1.south) -- node[lbl,left=1pt,pos=0.5]
+        {\textcolor{red!75!black}{interaction tuple $(s,a,r,s')$}}
+        (grm.north west);
+  \draw[raw] (a2.south) -- (grm.north);
+  \draw[raw] (a3.south) -- (grm.north east);
+  \draw[loc, thick] (grm.south) -- node[lbl,right=1pt]
+        {\scriptsize mini-batches $b_z$} (learner.north);
+  \draw[bcast] (learner.west) -- ++(-2.2,0) |- (a1.west);
+  \draw[bcast] (learner.east) -- ++( 2.2,0) |- (a3.east);
+  \node[lbl, blue!65, below left=1mm and -3mm of a1.south west] {broadcast $w$};
+  \node[font=\bfseries] at (0,-2.7) {(a) Centralized Training (CTDE)};
+  \node[lbl, text width=68mm, align=center, red!70!black] at (0,-3.4)
+        {Experience centrally collected~$\bullet$~centralized model
+         updates~$\bullet$~global replay memory};
+\end{scope}
+\begin{scope}[xshift=108mm]
+  \node[serverf] (agg) at (0,0)
+        {Aggregation Server\\[-1pt]{\scriptsize FedAvg / FedProx}};
+  \node[below=1.5mm of agg, font=\scriptsize, align=center]
+        {$w^{t+1}=\frac{1}{|\mathcal{C}_{t}|}\sum_{n}w_{n}^{t,E}$};
+  \node[agent] (b1) at (-3.3,3.0) {NM $1$\\[-1pt]{\scriptsize AI agent}};
+  \node[agent] (b2) at ( 0.0,3.0) {NM $2$\\[-1pt]{\scriptsize AI agent}};
+  \node[agent] (b3) at ( 3.3,3.0) {NM $N$\\[-1pt]{\scriptsize AI agent}};
+  \node[lbl]   at (1.65,3.0) {$\cdots$};
+  \node[buff, above=4mm of b1] (p1) {Local replay buffer $\mathcal{D}^{1}$};
+  \node[buff, above=4mm of b2] (p2) {Local replay buffer $\mathcal{D}^{2}$};
+  \node[buff, above=4mm of b3] (p3) {Local replay buffer $\mathcal{D}^{N}$};
+  \draw[loc, draw=orange!75!black] (b1) -- (p1);
+  \draw[loc, draw=orange!75!black] (b2) -- (p2);
+  \draw[loc, draw=orange!75!black] (b3) -- (p3);
+  \node[lbl, orange!70!black, above=1mm of p2]
+        {$E$ local updates -- experience remains local};
+  \draw[wgt] (b1.south) -- node[lbl,left=1pt,pos=0.5]
+        {\textcolor{green!35!black}{$w_1^{t,E}$}} (agg.north west);
+  \draw[wgt] (b2.south) -- (agg.north);
+  \draw[wgt] (b3.south) -- (agg.north east);
+  \draw[bcast] (agg.west) -- ++(-2.2,0) |- (b1.west);
+  \draw[bcast] (agg.east) -- ++( 2.2,0) |- (b3.east);
+  \node[lbl, blue!65, below left=1mm and -3mm of b1.south west] {broadcast $w^{t}$};
+  \node[font=\bfseries] at (0,-2.7) {(b) FASCIA: Federated Training};
+  \node[lbl, text width=68mm, align=center, green!35!black] at (0,-3.4)
+        {Experience remains local~$\bullet$~distributed model
+         updates~$\bullet$~federated model aggregation};
+\end{scope}
+\end{tikzpicture}}
+\caption[Centralized versus federated training architectures]{Centralized
+(CTDE) and federated (\FASCIA{}) training architectures. Under CTDE, interaction
+experience is collected in a global replay memory and used for centralized
+updates; under \FASCIA{}, each network manager (NM) keeps a local replay buffer,
+performs local updates and exchanges only model parameters with the aggregation
+server. Spectrum decisions are executed locally in both architectures.}
+\label{fig:alg-paradigms}
+\end{figure}
+
+Three design decisions follow from the problem analysis of
+Chapter~\ref{ch:model}. \emph{First}, the learner must keep its entire state in
+one parameter vector, so that federated averaging aggregates everything a client
+has learned; this is why a target-network-free learner is used. \emph{Second},
+each client must accumulate experience over many rounds, because the value of a
+channel decision is revealed only through the delayed reactions of neighbors and
+a single episode contains few informative transitions; this is why the replay
+memories are persistent. \emph{Third}, the clients' local objectives differ and
+change over time, so long local phases risk drifting models; this is why a
+proximal term is available to regularize the local updates.
+
+\section{Local Value Learning with Mellowmax}
+\label{sec:alg-learner}
+
+Each agent learns an action-value function $Q(s,a;w)$ with DeepMellow. For a
+transition $(s^{n}(t),a^{n}(t),r^{n}(t{+}1),s^{n}(t{+}1))$ of client $n$, the
+target is
+\begin{equation}
+Y^{n}(t)=r^{n}(t{+}1)+\gamma\bigl(1-d(t{+}1)\bigr)\,
+\mathrm{mm}_{\omega}\Bigl(\mathrm{sg}\bigl(Q(s^{n}(t{+}1),\cdot\,;w)\bigr)\Bigr),
+\label{eq:alg-target}
+\end{equation}
+where $\mathrm{mm}_{\omega}$ is the mellowmax operator~\eqref{eq:bg-mm},
+$\mathrm{sg}$ denotes stop-gradient, $d$ is the terminal indicator and the target
+is computed from the same parameters $w$ that are being trained. With the TD error
+$e^{n}(t)=Y^{n}(t)-Q(s^{n}(t),a^{n}(t);w)$, the loss is the Huber loss with
+$\delta=1$, minimized with the Adam optimizer~\cite{kingma2015adam}.
+
+The value network is a residual multilayer perceptron with an input layer, two
+hidden layers of 128 units, Leaky-ReLU activations of slope 0.2 and a linear
+output layer with one value per channel. Its input has dimension
+$L_{\mathrm{CBR}}+K$ (Section~\ref{sec:alg-state}). The number of trainable
+parameters follows from the layer sizes:
+\begin{equation}
+\begin{aligned}
+d_{w}(K)&=\underbrace{128(L_{\mathrm{CBR}}+K)+128}_{\text{input layer}}
++\underbrace{2\,(128\cdot128+128)}_{\text{hidden layers}}
++\underbrace{128K+K}_{\text{output layer}}\\
+&=33{,}152+128\,L_{\mathrm{CBR}}+257K.
+\end{aligned}
+\label{eq:alg-dw}
+\end{equation}
+For $K=10$ and $L_{\mathrm{CBR}}=\Lcbr{}$ this gives $d_{w}=\DwTen{}$ parameters.
+The same architecture is used by all learning methods in the evaluation, so
+differences between methods are not due to model capacity.
+
+\section{Observation, Action, Masking and Exploration}
+\label{sec:alg-state}
+
+The state of agent $n$ concatenates a binary encoding of its current channel with
+its quality vector,
+\begin{equation}
+s^{n}(t)=\bigl[\mathrm{CBR}^{n}(t);\mathrm{QV}^{n}(t)\bigr]\in
+\mathbb{R}^{L_{\mathrm{CBR}}+K},\qquad L_{\mathrm{CBR}}=\lfloor\log_{2}K\rfloor+1.
+\label{eq:alg-state}
+\end{equation}
+The channel encoding makes the decision between staying and switching
+learnable: the same quality vector calls for different actions depending on
+which channel the network currently occupies. The action is a channel index in
+$\Kset$.
+
+Channels on which no user of the network is satisfied ($\mathrm{QV}^{n}_{k}=0$)
+are masked: their values are set to $-\infty$ before action selection, so the
+agent never explores channels that are certainly useless. If all entries are
+zero, the agent keeps its current channel. Among the remaining channels, the
+agent selects the greedy action, except that with probability $\epsilon_{b}$ it
+samples from the Boltzmann (softmax) distribution over the masked values,
+\begin{equation}
+\Pr\bigl(a^{n}(t)=k\mid s^{n}(t)\bigr)=
+\frac{e^{\beta\widetilde{Q}(s^{n}(t),k;w)}}
+{\sum_{k'\in\Kset}e^{\beta\widetilde{Q}(s^{n}(t),k';w)}},
+\label{eq:alg-explore}
+\end{equation}
+with $\beta=1$ in the implementation. The exploration probability $\epsilon_{b}$
+decays linearly from 0.5 to 0.01 over the first half of training and stays at
+0.01 afterwards. In \FASCIA{} it is indexed by the communication round and shared
+by all clients, so that all agents collect data at the same exploration level in
+a given round.
+
+\section{Reward Design and the Locality of the Learning Signal}
+\label{sec:alg-reward}
+
+The reward must express two goals: occupy a channel that satisfies the
+network's users, and stop moving once such a channel is found.
+Algorithm~\ref{alg:alg-reward} defines the personal reward $r_{p}$. If the
+fraction $v$ of satisfied users on the chosen channel reaches $\zeta=0.9$, the
+agent receives $r_{\mathrm{desired}}=4$; otherwise it receives the rank of the
+chosen channel among the $K$ channels, mapped to $[-1,1]$, which still rewards
+choosing the best of several mediocre channels. A multiplicative stability bonus
+$c_{1}=1.1$ is applied when the agent keeps its previous channel and the reward is
+positive. With $T=20$ decisions, the largest attainable accumulated reward is
+$Tc_{1}r_{\mathrm{desired}}=88$.
+
+\begin{algorithm}[!htb]
+\caption{Personal reward $r_{p}$ of network $\Nset^{n}$}
+\label{alg:alg-reward}
+\begin{algorithmic}[1]
+\Require $\mathrm{QV}^{n}(t)$, actions $a^{n}(t)$, $a^{n}(t-1)$
+\Ensure $r_{p}$
+\State $v\gets\mathrm{QV}^{n}_{a^{n}(t)}(t)$
+\If{$v\geq\zeta$}
+  \State $r_{p}\gets r_{\mathrm{desired}}$
+\Else
+  \State $\mathrm{SQV}^{n}\gets\mathrm{sort}(\mathrm{QV}^{n}(t))$; $i\gets0$
+  \While{$i\leq K$ \textbf{and} $v\geq\mathrm{SQV}^{n}_{i}$}
+    \State $i\gets i+1$
+  \EndWhile
+  \State $r_{p}\gets2(i/K-0.5)$ \Comment{rank of the chosen channel}
+\EndIf
+\If{$a^{n}(t)=a^{n}(t-1)$ \textbf{and} $r_{p}>0$}
+  \State $r_{p}\gets c_{1}r_{p}$ \Comment{stability bonus}
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+CARLTON adds to $r_{p}$ a social-welfare term $r_{sw}$, computed from the
+qualities experienced by neighboring networks within 500~m, and combines them as
+$r=\rho\,r_{p}+(1-\rho)\,r_{sw}$ with $\rho=0.7$~\cite{cohen2024carlton}.
+\FASCIA{} uses $\rho=1$, i.e., the personal reward only. The reason is
+structural: $r_{sw}$ requires each agent to know its neighbors' observations,
+which is precisely the kind of raw information that federation keeps local. With
+$\rho=1$, the reward of every agent is computed entirely from its own quality
+vector and channel history. Cooperation is then not injected through the reward
+but through the shared model: averaging the agents' updates produces a common
+policy that every agent applies to its own observation. Whether this implicit
+cooperation suffices is part of what the experiments test.
+
+\section{Persistent Private Replay Memories}
+\label{sec:alg-memory}
+
+Each client $n$ owns a replay memory $\mathcal{D}^{n}$ of capacity
+$S_{z}=10^{4}$ transitions, which is created once and retained for the whole
+training process. In every round in which client $n$ participates, its new
+transitions are appended (the oldest are overwritten when the memory is full), and
+the local updates sample mini-batches only from $\mathcal{D}^{n}$. The CTDE
+benchmark instead uses short-lived buffers that are emptied into the global
+memory after every episode.
+
+Persistence serves two purposes. It lets local updates use experience accumulated
+across many rounds rather than only the latest episode, which is essential
+because one episode contributes only about $T$ transitions per agent. It also makes
+each client's memory a stable summary of the situations that client has
+encountered, so that the local update reflects the client's own experience rather
+than a single random scenario. In the implementation a client is identified with a
+network index; since the geometry of each round is drawn anew, the environment of
+client $n$ changes from round to round, which emulates a manager whose
+surroundings evolve between rounds.
+
+\section{Federated Optimization: FedAvg and FedProx}
+\label{sec:alg-fedopt}
+
+The local objective of client $n$ is the expected TD loss over its memory,
+$F_{n}(w)=\Ebb_{(s,a,r,s')\sim\mathcal{D}^{n}}[L_{\delta}(e(s,a,r,s';w))]$. In
+\FASCIAFA{}, each participating client starts from the broadcast model $w^{t}$
+and performs $E$ mini-batch gradient steps on $F_{n}$. In \FASCIAFP{}, the local
+objective is the proximal one,
+\begin{equation}
+h_{n}(w;w^{t})=F_{n}(w)+\frac{\mu}{2}\lVert w-w^{t}\rVert_{2}^{2},
+\label{eq:alg-fedprox}
+\end{equation}
+whose gradient contains the additional term $\mu(w-w^{t})$, pulling the local
+model back toward the global one. The setting $\mu=0$ recovers \FASCIAFA{}.
+
+In this problem, drift has a specific physical meaning. A client that serves a
+large network in a dense cluster learns values that favour channels far from its
+many neighbors, whereas a client that serves a small, isolated network learns
+that almost any channel is acceptable. During long local phases these value
+functions move in different directions. The proximal term limits how far each
+client moves before aggregation, which keeps the averaged model closer to a
+policy that is valid in both situations.
+
+\section{Aggregation under Heterogeneous Local Experience}
+\label{sec:alg-aggregation}
+
+At the end of round $t$, the server averages the models of the participating
+clients $\mathcal{C}_{t}$:
+\begin{equation}
+w^{t+1}=\frac{1}{|\mathcal{C}_{t}|}\sum_{n\in\mathcal{C}_{t}}w^{t,E}_{n}
+=w^{t}+\frac{1}{|\mathcal{C}_{t}|}\sum_{n\in\mathcal{C}_{t}}\Delta^{t}_{n},
+\qquad \Delta^{t}_{n}=w^{t,E}_{n}-w^{t}.
+\label{eq:alg-aggregation}
+\end{equation}
+Uniform weights are used because every participating client contributes the same
+number of new transitions per round. The displacement form shows how aggregation
+coordinates the agents: each $\Delta^{t}_{n}$ is a step learned from one client's
+interference neighborhood, components that are specific to a single neighborhood
+are averaged out, and components that are shared across clients accumulate.
+Aggregation therefore acts as a variance-reduction mechanism across clients, in
+addition to the mini-batch averaging within each client. A client whose memory
+holds fewer than $b_{z}$ transitions skips its local update and returns $w^{t}$
+unchanged. Since the number of networks varies between rounds, clients with a
+high index participate only in rounds with many networks, which adds
+participation heterogeneity to the data heterogeneity.
+
+\section{Complete Procedure and Decentralized Execution}
+\label{sec:alg-procedure}
+
+Algorithm~\ref{alg:alg-fascia} summarizes \FASCIA{}. In every round, a scenario
+with $N_{t}$ networks is generated, the participating clients receive the global
+model, interact with the environment and store their transitions locally, perform
+their local updates, and upload their models for aggregation. After $R$ rounds,
+the final model $w^{*}$ is installed at every manager. During execution, each
+manager forms its state from its own users' reports, applies the mask, and selects
+the greedy channel; neither the server nor other managers are contacted.
+
+\begin{algorithm}[!htb]
+\caption{\FASCIA{} training procedure}
+\label{alg:alg-fascia}
+\begin{algorithmic}[1]
+\Require rounds $R$, local steps $E$, proximal weight $\mu$, batch size $b_{z}$,
+         capacity $S_{z}$, schedule $\{\epsilon_{b}(t)\}$
+\Ensure global model $w^{*}$
+\State server initializes $w^{0}$; each client $n$ creates an empty persistent
+       $\mathcal{D}^{n}$ of capacity $S_{z}$
+\For{$t=0,\dots,R-1$}
+  \State draw $N_{t}<K$, generate a scenario; $\mathcal{C}_{t}\gets\{1,\dots,N_{t}\}$
+  \State \textbf{broadcast} $w^{t,0}_{n}\gets w^{t}$ for all $n\in\mathcal{C}_{t}$
+  \For{$\tau=1,\dots,T$} \Comment{interaction phase}
+    \For{$n\in\mathcal{C}_{t}$ in turn order}
+      \State form $\mathrm{QV}^{n}$ and $s^{n}(\tau)$; select $a^{n}(\tau)$ with
+             $\epsilon_{b}(t)$
+      \State observe $r^{n}$ and $s^{n}(\tau{+}1)$; store the transition in
+             $\mathcal{D}^{n}$
+    \EndFor
+  \EndFor
+  \For{$n\in\mathcal{C}_{t}$} \Comment{local updates, in parallel}
+    \If{$|\mathcal{D}^{n}|\geq b_{z}$}
+      \For{$e=1,\dots,E$}
+        \State sample a mini-batch from $\mathcal{D}^{n}$; take a gradient step on
+               $h_{n}(\cdot\,;w^{t})$
+      \EndFor
+    \Else
+      \State $w^{t,E}_{n}\gets w^{t}$
+    \EndIf
+    \State upload $w^{t,E}_{n}$
+  \EndFor
+  \State \textbf{aggregate} $w^{t+1}$ by~\eqref{eq:alg-aggregation}
+\EndFor
+\State \Return $w^{*}\gets w^{R}$
+\end{algorithmic}
+\end{algorithm}
+
+\section{Communication and Computational Cost}
+\label{sec:alg-cost}
+
+The communication cost of federation is easy to state and is not uniformly
+favourable. In both paradigms the server broadcasts the model to every
+participating manager in every round. The uplink differs in kind: a CTDE manager
+uploads its $T=20$ new transitions, each consisting of two states of
+$L_{\mathrm{CBR}}+K$ entries plus action, reward and terminal flag
+(\TupleFloats{} numbers), i.e., about \CTDEUploadKB{}~kB per round in 32-bit
+precision; a \FASCIA{} client uploads $d_{w}=\DwTen{}$ parameters, about
+\ModelKB{}~kB, roughly \UploadRatio{} times more. Federation is therefore
+\emph{not} a bandwidth optimization in this problem. What it changes is the
+nature of the payload: a model update has a fixed size, independent of the number
+of users and of the episode length, and it contains no per-user measurement.
+Standard techniques such as 8-bit quantization of the update or aggregating only
+every few rounds could reduce the uplink by large factors without changing the
+algorithm~\cite{konecny2016communication}. The derivation is detailed in
+Appendix~\ref{app:cost}.
+
+Computation moves in the opposite direction. CTDE performs all gradient steps on
+the central node ($N_{E}=40$ steps per episode on a memory of $10^{5}$
+transitions), so its load grows with the deployment. \FASCIA{} performs $E=10$ steps
+per participating client, in parallel, on memories of $10^{4}$ transitions; the
+server only averages parameter vectors.
+
+\section{The Centralized Benchmark}
+\label{sec:alg-ctde}
+
+The centralized benchmark (CTDE) reproduces the CARLTON training scheme with the
+same simulator, observation, reward structure and value network. In every
+episode, all managers act with the current shared model and an exploration
+probability that decays from 0.5 to 0.01 over the first half of training; their
+transitions are moved into a global replay memory of $10^{5}$ transitions; the
+central learner performs $N_{E}=40$ DeepMellow updates with mini-batches of 32;
+and the updated model is used by all managers in the next episode. The reward is
+the CARLTON reward with $\rho=0.7$. Following CARLTON, the learning rate is
+reduced from $2.5\times10^{-4}$ to $10^{-4}$ and the mellowmax temperature is
+raised from 0.02 to 0.2 at the middle of training. The benchmark was implemented in
+PyTorch for this thesis, and its fidelity to the original implementation is
+verified in Section~\ref{sec:res-validation}.

@@ -59,7 +59,7 @@ def shift_to_positive(nets, margin=100.0):
     return nets
 
 
-def main():
+def main(out=OUT):
     nets = sample_scenario(number_of_nets=6, seed=32)
     nets = shift_to_positive(nets)
     colors = plt.cm.tab10(np.linspace(0, 1, 10))
@@ -99,10 +99,12 @@ def main():
               frameon=False)
 
     fig.tight_layout()
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    fig.savefig(OUT, bbox_inches="tight")
-    fig.savefig(OUT.replace(".pdf", ".png"), dpi=200, bbox_inches="tight")
-    print("wrote", OUT)
+    out = str(out)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    fig.savefig(out, bbox_inches="tight")
+    fig.savefig(out.replace(".pdf", ".png"), dpi=200, bbox_inches="tight")
+    plt.close(fig)
+    print("wrote", out)
 
 
 if __name__ == "__main__":
